@@ -10,6 +10,7 @@
   "Viewer.Close": "Close (Esc)",
   "Viewer.FullScreen": "Full screen (F11 or F)",
   "Viewer.Fit": "Fit to window (0)",
+  "Viewer.StretchSmall": "Stretch small images to fit the window",
   "Viewer.ActualSize": "Actual size, 100 % (1)",
   "Viewer.ActualSizeShort": "1:1",
   "Viewer.Flow.Strip": "Strip",

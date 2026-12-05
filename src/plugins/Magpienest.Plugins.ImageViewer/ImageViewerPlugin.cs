@@ -79,6 +79,7 @@ internal sealed class ImageViewerService(IPluginContext ctx, IShellService shell
         {
             ImageWindows = windows,
             SaveGalleryFlow = flow => WriteFlow(ctx.Config, GalleryFlowKey, flow),
+            SaveStretchSmall = stretch => ctx.Config.Set(StretchKey, stretch),
         };
         var view = new ViewerView(vm);
         vm.Closed += () =>

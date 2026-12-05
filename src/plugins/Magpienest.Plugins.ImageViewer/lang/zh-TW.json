@@ -10,6 +10,7 @@
   "Viewer.Close": "關閉（Esc）",
   "Viewer.FullScreen": "全螢幕（F11 或 F）",
   "Viewer.Fit": "符合視窗（0）",
+  "Viewer.StretchSmall": "放大小圖片以符合視窗",
   "Viewer.ActualSize": "實際大小 100 %（1）",
   "Viewer.ActualSizeShort": "1:1",
   "Viewer.Flow.Strip": "長條",

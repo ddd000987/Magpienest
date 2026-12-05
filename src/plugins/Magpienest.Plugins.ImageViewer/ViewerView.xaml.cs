@@ -39,7 +39,7 @@ internal sealed partial class ViewerView : UserControl
         InitializeComponent();
         DataContext = vm;
         _strip = new StripPresenter(Stage, StripCanvas, vm);
-        _transform.StretchSmall = vm.Settings.StretchSmall;
+        _transform.StretchSmall = vm.StretchSmall;
         _chromeTimer = new DispatcherTimer { Interval = ChromeTimeout };
         _chromeTimer.Tick += (_, _) => HideChrome();
         vm.PageChanged += OnPageChanged;
@@ -80,6 +80,15 @@ internal sealed partial class ViewerView : UserControl
                 break;
             case nameof(ViewerViewModel.Strip):
                 ApplyFlow();
+                break;
+            case nameof(ViewerViewModel.StretchSmall):
+                _transform.StretchSmall = _vm.StretchSmall;
+                if (!_strip.IsActive && _transform.Mode == ZoomMode.Fit)
+                {
+                    _transform.Fit();
+                    Apply();
+                }
+
                 break;
         }
     }

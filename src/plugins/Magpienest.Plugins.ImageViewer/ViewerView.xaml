@@ -24,6 +24,19 @@
       <Setter Property="Focusable" Value="False" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+    <Style x:Key="BarToggle" TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="10,6" />
+      <Setter Property="Margin" Value="2,0" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Style.Triggers>
+        <Trigger Property="IsChecked" Value="False">
+          <Setter Property="Background" Value="Transparent" />
+        </Trigger>
+      </Style.Triggers>
+    </Style>
   </UserControl.Resources>
 
   <Grid x:Name="Root" Background="{DynamicResource ViewerSurfaceBrush}">
@@ -100,6 +113,10 @@
                 IsEnabled="{Binding IsPaged}">
           <TextBlock Text="{sdk:Loc Viewer.ActualSizeShort}" VerticalAlignment="Center" />
         </Button>
+        <ToggleButton DockPanel.Dock="Right" Style="{StaticResource BarToggle}" IsChecked="{Binding StretchSmall}"
+                      ToolTip="{sdk:Loc Viewer.StretchSmall}" IsEnabled="{Binding IsPaged}">
+          <TextBlock Text="&#xE744;" Style="{StaticResource Glyph}" />
+        </ToggleButton>
         <Button DockPanel.Dock="Right" Style="{StaticResource BarButton}" Click="Fit_Click" ToolTip="{sdk:Loc Viewer.Fit}">
           <TextBlock Text="&#xE9A6;" Style="{StaticResource Glyph}" />
         </Button>

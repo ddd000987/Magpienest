@@ -83,6 +83,7 @@ internal sealed partial class ViewerViewModel : ObservableObject
         _log = log;
         Settings = settings;
         _galleryFlow = settings.GalleryFlow;
+        _stretchSmall = settings.StretchSmall;
         Book = request.Book ?? settings.Book;
         _cache = new PageCache<PageEntry>(Math.Clamp(settings.CacheBudgetMb, 256, 4096) * 1024L * 1024L);
         _stripCts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
@@ -177,6 +178,24 @@ internal sealed partial class ViewerViewModel : ObservableObject
 
     /// <summary>Called when the user toggles the gallery flow (saved as the viewer default).</summary>
     public Action<PageFlow>? SaveGalleryFlow { get; init; }
+
+    /// <summary>Called when the user toggles "stretch small images" in the viewer (saved as the setting).</summary>
+    public Action<bool>? SaveStretchSmall { get; init; }
+
+    private bool _stretchSmall;
+
+    /// <summary>Fit scales small images up; starts from the setting, toggled from the top bar.</summary>
+    public bool StretchSmall
+    {
+        get => _stretchSmall;
+        set
+        {
+            if (SetProperty(ref _stretchSmall, value))
+            {
+                SaveStretchSmall?.Invoke(value);
+            }
+        }
+    }
 
     /// <summary>Page positions in strip mode; null when paged.</summary>
     public StripLayout? Strip { get; private set; }
