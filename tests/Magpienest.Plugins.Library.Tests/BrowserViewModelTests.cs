@@ -492,4 +492,49 @@ public sealed class BrowserViewModelTests
         preferences.TitlesOnHover = true;
         Assert.Empty(changed);
     }
+
+    [Fact]
+    public async Task HideUnreachableDefaultsOnPersistsAndRequeriesLive()
+    {
+        using var lib = new TestLibrary();
+        lib.Service.SourceReachabilityCacheDuration = TimeSpan.Zero;
+        var dir = lib.NewFolder("external");
+        var scanner = new FakeScanner();
+        scanner.Entries.Add(FakeScanner.Entry(Path.Combine(dir, "pic.png"), title: "Pic"));
+        lib.RegisterScanner(Kind, scanner);
+        var source = await lib.Service.AddSourceAsync(Kind, dir);
+        await lib.Service.ScanAsync(source.Id, ct: TestContext.Current.CancellationToken);
+        Directory.Delete(dir, recursive: true);
+
+        var config = new MemoryConfig();
+        var preferences = new BrowserPreferences(config);
+        Assert.True(preferences.HideUnreachable);
+
+        var services = BrowserHarness.Services(lib.Service, preferences: preferences, config: config);
+        using var vm = new BrowserViewModel(services, lib.Context, BrowserHarness.Options());
+        await vm.Initialization;
+
+        Assert.True(vm.BuildQuery().ExcludeUnreachableSources);
+        Assert.Empty(vm.Items);
+
+        // Turning off HideUnreachable persists and live-requeries open browsers.
+        preferences.HideUnreachable = false;
+        await vm.LastRefresh;
+        Assert.False(config.Get(BrowserPreferences.HideUnreachableKey, true));
+        Assert.False(vm.BuildQuery().ExcludeUnreachableSources);
+        Assert.Single(vm.Items);
+
+        // Persisted setting is picked up by a fresh BrowserPreferences instance.
+        Assert.False(new BrowserPreferences(config).HideUnreachable);
+
+        // Turning back on hides it again; ShowMissing overrides ExcludeUnreachableSources.
+        preferences.HideUnreachable = true;
+        await vm.LastRefresh;
+        Assert.Empty(vm.Items);
+
+        vm.ShowMissing = true;
+        await vm.LastRefresh;
+        Assert.False(vm.BuildQuery().ExcludeUnreachableSources);
+        Assert.Single(vm.Items);
+    }
 }

@@ -146,6 +146,8 @@
   "Library.Settings.GalleryLayout": "Gallery layout ({0})",
   "Library.Settings.LayoutGrid": "Grid",
   "Library.Settings.LayoutMasonry": "Masonry",
+  "Library.Settings.HideUnreachable": "Hide pictures in folders that cannot be reached",
+  "Library.Settings.HideUnreachableHint": "For example a drive that is unplugged. Tags and ratings are kept; the pictures come back when the folder is reachable again.",
   "Library.Folder.EditLabels": "Folder tags and rating…",
   "Library.Folder.Title": "Tags and rating of {0}",
   "Library.Folder.Hint": "They apply to everything in this folder and its subfolders. An item's own rating comes first.",

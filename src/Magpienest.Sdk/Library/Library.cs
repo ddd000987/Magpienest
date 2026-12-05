@@ -202,6 +202,8 @@ public sealed record ItemQuery
     public ItemStatus? Status { get; init; }
     /// <summary>Include items flagged missing.</summary>
     public bool IncludeMissing { get; init; }
+    /// <summary>Leave out items whose library folder (source) cannot be reached right now, e.g. an unplugged drive.</summary>
+    public bool ExcludeUnreachableSources { get; init; }
     /// <summary>Sort key.</summary>
     public ItemSort Sort { get; init; } = ItemSort.Title;
     /// <summary>Descending order.</summary>

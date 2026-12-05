@@ -113,7 +113,7 @@ public sealed class MasonryLayoutTests
         _ = MasonryLayout.Compute([1.0, 0.5], 1200, 200, 8);
 
         var sw = Stopwatch.StartNew();
-        var result = MasonryLayout.Compute(aspects, availableWidth: 1400, columnWidth: 200, gap: 8, titleHeight: 26, chromePadding: 20);
+        var result = MasonryLayout.Compute(aspects, availableWidth: 1400, columnWidth: 200, gap: 2, titleHeight: 24, chromePadding: 10);
         sw.Stop();
 
         Assert.Equal(count, result.Count);
@@ -185,7 +185,9 @@ public sealed class MasonryLayoutTests
 
         Assert.True(vm.SupportsMasonry);
         Assert.False(vm.IsMasonry);
-        Assert.Equal(26 + 18, vm.MasonryTitleHeight);
+        Assert.Equal(10, BrowserViewModel.MasonryChromePadding);
+        Assert.Equal(vm.TileWidth + 10, vm.MasonryColumnWidth);
+        Assert.Equal(24 + 18, vm.MasonryTitleHeight);
 
         var changed = new List<string?>();
         vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
@@ -230,6 +232,11 @@ public sealed class MasonryLayoutTests
         illus.SelectedLayout = illus.LayoutModes.Single(m => m.Value);
         Assert.True(preferences.IsMasonry("illustration"));
         Assert.Equal("masonry", config.Get("browser.illustration.layout", ""));
+
+        Assert.True(settings.HideUnreachable);
+        settings.HideUnreachable = false;
+        Assert.False(preferences.HideUnreachable);
+        Assert.False(config.Get("browser.hideUnreachable", true));
     }
 
     [Fact]

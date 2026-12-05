@@ -132,6 +132,7 @@ internal sealed partial class LibrarySettingsViewModel : ObservableObject
         _preferences = preferences;
         ScanOnStartup = ctx.Config.Get(StartupScan.ConfigKey, true);
         TitleMode = TitleModes.First(o => o.Value == preferences.TitlesOnHover);
+        HideUnreachable = preferences.HideUnreachable;
         foreach (var kind in library.Kinds)
         {
             Kinds.Add(new MissingKindRow(kind, this));
@@ -157,6 +158,9 @@ internal sealed partial class LibrarySettingsViewModel : ObservableObject
     public partial bool ScanOnStartup { get; set; }
 
     [ObservableProperty]
+    public partial bool HideUnreachable { get; set; }
+
+    [ObservableProperty]
     public partial string CacheSizeText { get; private set; } = "";
 
     public ObservableCollection<MissingKindRow> Kinds { get; } = [];
@@ -168,6 +172,8 @@ internal sealed partial class LibrarySettingsViewModel : ObservableObject
     partial void OnScanOnStartupChanged(bool value) => _ctx.Config.Set(StartupScan.ConfigKey, value);
 
     partial void OnTitleModeChanged(Browser.LocalizedOption<bool> value) => _preferences.TitlesOnHover = value.Value;
+
+    partial void OnHideUnreachableChanged(bool value) => _preferences.HideUnreachable = value;
 
     [RelayCommand]
     private async Task ClearCache()

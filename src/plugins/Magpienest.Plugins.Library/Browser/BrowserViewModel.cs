@@ -39,7 +39,7 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
     public const double MinTileWidth = 120;
     public const double MaxTileWidth = 360;
     public const double DefaultTileWidth = 180;
-    public const double MasonryChromePadding = 20;
+    public const double MasonryChromePadding = 10;
     public const double MinFolderPaneWidth = 160;
     public const double MaxFolderPaneWidth = 640;
     public const double DefaultFolderPaneWidth = 240;
@@ -69,6 +69,7 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
     private bool _restoring;
     private bool _loaded;
     private bool _disposed;
+    private bool _hideUnreachable;
 
     public BrowserViewModel(BrowserServices services, IPluginContext owner, BrowserOptions options)
     {
@@ -99,6 +100,7 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
         StatusFilter = StatusOptions[0];
         _restoring = false;
 
+        _hideUnreachable = _services.Preferences.HideUnreachable;
         _services.Preferences.Changed += OnPreferencesChanged;
         LocSource.Instance.PropertyChanged += OnLanguageChanged;
         Initialization = InitializeAsync();
@@ -235,11 +237,11 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
     /// <summary>Container width: tile plus 8 px padding on each side.</summary>
     public double CellWidth => TileWidth + 16;
 
-    /// <summary>Container width in masonry mode: tile width plus frame chrome (20 px) so the picture fills <see cref="TileWidth"/>.</summary>
+    /// <summary>Container width in masonry mode: tile width plus frame chrome (10 px) so the picture fills <see cref="TileWidth"/>.</summary>
     public double MasonryColumnWidth => TileWidth + MasonryChromePadding;
 
     /// <summary>Extra height reserved for title/subtitle rows in masonry mode (0 when titles are shown on hover).</summary>
-    public double MasonryTitleHeight => TitlesOnHover ? 0 : 26 + (Options.Subtitle is null ? 0 : 18);
+    public double MasonryTitleHeight => TitlesOnHover ? 0 : 24 + (Options.Subtitle is null ? 0 : 18);
 
     /// <summary>Container height: padding, thumbnail, and (when titles are always shown) title and optional subtitle lines.</summary>
     public double CellHeight => TitlesOnHover
@@ -292,6 +294,7 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
             MinRating = MinRating.Value,
             Status = ShowStatus ? StatusFilter.Value : null,
             IncludeMissing = ShowMissing,
+            ExcludeUnreachableSources = _services.Preferences.HideUnreachable && !ShowMissing,
             Sort = SelectedSort.Value,
             Descending = Descending,
         };
@@ -685,6 +688,16 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(EffectiveThumbnailStretch));
         OnPropertyChanged(nameof(MasonryTitleHeight));
         OnPropertyChanged(nameof(ThumbnailRowHeight));
+
+        var hideUnreachable = _services.Preferences.HideUnreachable;
+        if (hideUnreachable != _hideUnreachable)
+        {
+            _hideUnreachable = hideUnreachable;
+            if (!_restoring)
+            {
+                _ = RefreshAsync(preserveScroll: true);
+            }
+        }
     }
 
     private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e)

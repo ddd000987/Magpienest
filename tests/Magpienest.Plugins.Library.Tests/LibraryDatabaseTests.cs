@@ -640,6 +640,92 @@ public sealed class LibraryDatabaseTests : IDisposable
         Assert.True(sqlSort < TimeSpan.FromSeconds(1), $"SQL sort took {sqlSort.TotalMilliseconds:F0} ms");
     }
 
+    [Fact]
+    public async Task QueryExcludeUnreachableSourcesHidesDeletedSourceAndRecoversAfterCacheExpires()
+    {
+        Service.SourceReachabilityCacheDuration = TimeSpan.FromMilliseconds(80);
+        var reachableDir = _lib.NewFolder("reachable");
+        var removableDir = _lib.NewFolder("removable");
+        var scanner = new FakeScanner();
+        scanner.Entries.Add(FakeScanner.Entry(Path.Combine(reachableDir, "stay.png"), title: "Stay"));
+        _lib.RegisterScanner(Kind, scanner);
+
+        var reachableSource = await Service.AddSourceAsync(Kind, reachableDir);
+        await Service.ScanAsync(reachableSource.Id, ct: Ct);
+
+        scanner.Entries.Clear();
+        scanner.Entries.Add(FakeScanner.Entry(Path.Combine(removableDir, "gone.png"), title: "Gone"));
+        var removableSource = await Service.AddSourceAsync(Kind, removableDir);
+        await Service.ScanAsync(removableSource.Id, ct: Ct);
+
+        var goneItem = (await Service.QueryAsync(new ItemQuery { Kind = Kind, SourceId = removableSource.Id }, Ct)).Single();
+        await Service.UpdateAsync(goneItem.Id, new ItemPatch { Rating = 5, IsFavorite = true });
+        await Service.SetTagsAsync(goneItem.Id, ["keep-tag"]);
+
+        // Manual item (source_id IS NULL) must never be dropped by unreachable-source filtering.
+        await _lib.AddAsync(Kind, @"C:\manual\item.png", "Manual");
+
+        // Delete the removable source root folder (simulates an unplugged drive).
+        Directory.Delete(removableDir, recursive: true);
+
+        // ExcludeUnreachableSources=true hides its items, keeps reachable and manual items.
+        Assert.Equal(["Manual", "Stay"],
+            await TitlesAsync(new ItemQuery { Kind = Kind, ExcludeUnreachableSources = true }));
+
+        // ExcludeUnreachableSources=false returns all items.
+        Assert.Equal(["Gone", "Manual", "Stay"],
+            await TitlesAsync(new ItemQuery { Kind = Kind, ExcludeUnreachableSources = false }));
+
+        // IncludeMissing=true returns items from unreachable sources even when ExcludeUnreachableSources=true.
+        Assert.Equal(["Gone", "Manual", "Stay"],
+            await TitlesAsync(new ItemQuery { Kind = Kind, ExcludeUnreachableSources = true, IncludeMissing = true }));
+
+        // Recreate the folder: still cached as unreachable briefly, then reappears once cache expires.
+        Directory.CreateDirectory(removableDir);
+        Assert.Equal(["Manual", "Stay"],
+            await TitlesAsync(new ItemQuery { Kind = Kind, ExcludeUnreachableSources = true }));
+
+        await Task.Delay(120, Ct);
+
+        var recovered = await Service.QueryAsync(new ItemQuery { Kind = Kind, ExcludeUnreachableSources = true }, Ct);
+        Assert.Equal(["Gone", "Manual", "Stay"], recovered.Select(i => i.Title));
+        var recoveredGone = recovered.Single(i => i.Id == goneItem.Id);
+        Assert.Equal(5, recoveredGone.Rating);
+        Assert.True(recoveredGone.IsFavorite);
+        Assert.Equal(["keep-tag"], recoveredGone.Tags);
+    }
+
+    [Fact]
+    public async Task QueryExcludeUnreachableSourcesTreatsTimedOutProbeAsUnreachable()
+    {
+        Service.SourceReachabilityCacheDuration = TimeSpan.Zero;
+        Service.SourceReachabilityTimeout = TimeSpan.FromMilliseconds(50);
+
+        var dir = _lib.NewFolder("slow");
+        var scanner = new FakeScanner();
+        scanner.Entries.Add(FakeScanner.Entry(Path.Combine(dir, "slow.png"), title: "Slow"));
+        _lib.RegisterScanner(Kind, scanner);
+        var source = await Service.AddSourceAsync(Kind, dir);
+        await Service.ScanAsync(source.Id, ct: Ct);
+
+        using var release = new ManualResetEventSlim(false);
+        Service.DirectoryExists = _ =>
+        {
+            release.Wait(TimeSpan.FromSeconds(5));
+            return true;
+        };
+
+        try
+        {
+            var items = await Service.QueryAsync(new ItemQuery { Kind = Kind, ExcludeUnreachableSources = true }, Ct);
+            Assert.Empty(items);
+        }
+        finally
+        {
+            release.Set();
+        }
+    }
+
     private sealed class ChangedComparer : IEqualityComparer<LibraryChanged>
     {
         public bool Equals(LibraryChanged? x, LibraryChanged? y) =>

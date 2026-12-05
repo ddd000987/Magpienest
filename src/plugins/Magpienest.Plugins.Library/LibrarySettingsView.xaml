@@ -88,5 +88,12 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
+    <Border Style="{StaticResource Card}">
+      <StackPanel>
+        <CheckBox Content="{sdk:Loc Library.Settings.HideUnreachable}" IsChecked="{Binding HideUnreachable}" />
+        <TextBlock Text="{sdk:Loc Library.Settings.HideUnreachableHint}" Style="{DynamicResource CaptionTextBlockStyle}"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+      </StackPanel>
+    </Border>
   </StackPanel>
 </UserControl>

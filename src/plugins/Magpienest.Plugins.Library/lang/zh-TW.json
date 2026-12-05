@@ -146,6 +146,8 @@
   "Library.Settings.GalleryLayout": "畫廊排列方式（{0}）",
   "Library.Settings.LayoutGrid": "方格",
   "Library.Settings.LayoutMasonry": "瀑布流",
+  "Library.Settings.HideUnreachable": "隱藏讀不到的資料夾裡的圖片",
+  "Library.Settings.HideUnreachableHint": "例如拔掉的外接硬碟。標籤和評分會保留，資料夾能讀到時圖片會自動回來。",
   "Library.Folder.EditLabels": "資料夾標籤與評分…",
   "Library.Folder.Title": "「{0}」的標籤與評分",
   "Library.Folder.Hint": "會套用到這個資料夾和子資料夾裡的所有項目。項目自己有評分時，以項目自己的為準。",

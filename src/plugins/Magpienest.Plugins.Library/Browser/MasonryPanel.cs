@@ -38,7 +38,7 @@ internal sealed class MasonryPanel : VirtualizingPanel, IScrollInfo
         nameof(ChromePadding),
         typeof(double),
         typeof(MasonryPanel),
-        new FrameworkPropertyMetadata(20.0, FrameworkPropertyMetadataOptions.AffectsMeasure));
+        new FrameworkPropertyMetadata(BrowserViewModel.MasonryChromePadding, FrameworkPropertyMetadataOptions.AffectsMeasure));
 
     public static readonly DependencyProperty LayoutVersionProperty = DependencyProperty.Register(
         nameof(LayoutVersion),

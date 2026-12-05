@@ -82,6 +82,10 @@
                 </MultiTrigger.Conditions>
                 <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
               </MultiTrigger>
+              <DataTrigger Binding="{Binding DataContext.IsMasonry, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
+                <Setter TargetName="Frame" Property="Margin" Value="0" />
+                <Setter TargetName="Frame" Property="Padding" Value="3" />
+              </DataTrigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -90,6 +94,7 @@
         <DataTrigger Binding="{Binding DataContext.IsMasonry, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
           <Setter Property="Width" Value="Auto" />
           <Setter Property="Height" Value="Auto" />
+          <Setter Property="Padding" Value="0" />
           <Setter Property="HorizontalContentAlignment" Value="Stretch" />
           <Setter Property="VerticalContentAlignment" Value="Stretch" />
         </DataTrigger>
@@ -103,9 +108,9 @@
 
     <ItemsPanelTemplate x:Key="MasonryItemsPanel">
       <local:MasonryPanel ColumnWidth="{Binding MasonryColumnWidth}"
-                          Gap="8"
+                          Gap="2"
                           TitleHeight="{Binding MasonryTitleHeight}"
-                          ChromePadding="20"
+                          ChromePadding="10"
                           LayoutVersion="{Binding LayoutVersion}" />
     </ItemsPanelTemplate>
 
@@ -180,7 +185,18 @@
               </Style.Triggers>
             </Style>
           </StackPanel.Style>
-          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" />
+          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock">
+                <Setter Property="Margin" Value="0,6,0,0" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding DataContext.IsMasonry, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
+                    <Setter Property="Margin" Value="0,4,0,0" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
           <TextBlock Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis"
                      Style="{DynamicResource CaptionTextBlockStyle}"
                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"

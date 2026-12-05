@@ -9,6 +9,7 @@ namespace Magpienest.Plugins.Library.Browser;
 internal sealed class BrowserPreferences
 {
     public const string TitlesKey = "browser.titles";
+    public const string HideUnreachableKey = "browser.hideUnreachable";
     public const string TitlesAlways = "always";
     public const string TitlesHover = "hover";
     public const string LayoutGrid = "grid";
@@ -21,11 +22,13 @@ internal sealed class BrowserPreferences
     private readonly Dictionary<string, bool> _masonryByKind = new(StringComparer.Ordinal);
     private readonly HashSet<string> _masonryKinds = new(StringComparer.Ordinal);
     private bool _titlesOnHover;
+    private bool _hideUnreachable;
 
     public BrowserPreferences(IPluginConfig config)
     {
         _config = config;
         _titlesOnHover = ReadTitlesOnHover(config);
+        _hideUnreachable = ReadHideUnreachable(config);
     }
 
     /// <summary>Raised when any browser preference changes.</summary>
@@ -47,6 +50,23 @@ internal sealed class BrowserPreferences
 
             _titlesOnHover = value;
             _config.Set(TitlesKey, value ? TitlesHover : TitlesAlways);
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>True when items in unreachable library folders are hidden unless missing items are shown.</summary>
+    public bool HideUnreachable
+    {
+        get => _hideUnreachable;
+        set
+        {
+            if (_hideUnreachable == value)
+            {
+                return;
+            }
+
+            _hideUnreachable = value;
+            _config.Set(HideUnreachableKey, value);
             Changed?.Invoke();
         }
     }
@@ -98,6 +118,18 @@ internal sealed class BrowserPreferences
         catch (Exception)
         {
             return false;
+        }
+    }
+
+    private static bool ReadHideUnreachable(IPluginConfig config)
+    {
+        try
+        {
+            return config.Get(HideUnreachableKey, true);
+        }
+        catch (Exception)
+        {
+            return true;
         }
     }
 
