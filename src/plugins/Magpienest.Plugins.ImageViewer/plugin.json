@@ -1,6 +1,6 @@
 {
   "id": "magpienest.imageviewer",
-  "version": "0.1.0",
+  "version": "0.1.3",
   "apiVersion": 1,
   "assembly": "Magpienest.Plugins.ImageViewer.dll",
   "name": { "en": "Image viewer", "zh-TW": "看圖器" },

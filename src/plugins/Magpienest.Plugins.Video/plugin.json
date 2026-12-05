@@ -1,6 +1,6 @@
 {
   "id": "magpienest.video",
-  "version": "0.1.0",
+  "version": "0.1.3",
   "apiVersion": 1,
   "assembly": "Magpienest.Plugins.Video.dll",
   "name": { "en": "Videos", "zh-TW": "影片" },

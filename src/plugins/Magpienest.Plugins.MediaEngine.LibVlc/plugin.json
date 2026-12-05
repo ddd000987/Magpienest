@@ -1,6 +1,6 @@
 {
   "id": "magpienest.mediaengine.libvlc",
-  "version": "0.1.0",
+  "version": "0.1.3",
   "apiVersion": 1,
   "assembly": "Magpienest.Plugins.MediaEngine.LibVlc.dll",
   "name": { "en": "LibVLC media engine", "zh-TW": "LibVLC 影音引擎" },
