@@ -11,8 +11,15 @@ internal sealed class BrowserPreferences
     public const string TitlesKey = "browser.titles";
     public const string TitlesAlways = "always";
     public const string TitlesHover = "hover";
+    public const string LayoutGrid = "grid";
+    public const string LayoutMasonry = "masonry";
+
+    /// <summary>Default kind known to provide <see cref="Sdk.Library.BrowserOptions.ItemAspectRatio"/> before its browser is opened.</summary>
+    private const string DefaultMasonryKind = "illustration";
 
     private readonly IPluginConfig _config;
+    private readonly Dictionary<string, bool> _masonryByKind = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _masonryKinds = new(StringComparer.Ordinal);
     private bool _titlesOnHover;
 
     public BrowserPreferences(IPluginConfig config)
@@ -23,6 +30,9 @@ internal sealed class BrowserPreferences
 
     /// <summary>Raised when any browser preference changes.</summary>
     public event Action? Changed;
+
+    /// <summary>Config key storing the gallery layout for a kind.</summary>
+    public static string LayoutKey(string kind) => $"browser.{kind}.layout";
 
     /// <summary>True when tile names are omitted below the thumbnail and shown only on hover.</summary>
     public bool TitlesOnHover
@@ -41,11 +51,61 @@ internal sealed class BrowserPreferences
         }
     }
 
+    /// <summary>Records that a kind's browser provides item aspect ratios and therefore supports masonry layout.</summary>
+    public void RegisterMasonryKind(string kind)
+    {
+        if (!string.IsNullOrEmpty(kind))
+        {
+            _masonryKinds.Add(kind);
+        }
+    }
+
+    /// <summary>True when <paramref name="kind"/> supports the masonry layout choice in settings.</summary>
+    public bool SupportsMasonry(string kind) =>
+        _masonryKinds.Contains(kind) || string.Equals(kind, DefaultMasonryKind, StringComparison.Ordinal);
+
+    /// <summary>True when <paramref name="kind"/> is configured to use masonry layout.</summary>
+    public bool IsMasonry(string kind)
+    {
+        if (!_masonryByKind.TryGetValue(kind, out var masonry))
+        {
+            masonry = ReadMasonry(_config, kind);
+            _masonryByKind[kind] = masonry;
+        }
+
+        return masonry;
+    }
+
+    /// <summary>Sets the layout mode for <paramref name="kind"/> and notifies open browsers.</summary>
+    public void SetMasonry(string kind, bool masonry)
+    {
+        if (IsMasonry(kind) == masonry)
+        {
+            return;
+        }
+
+        _masonryByKind[kind] = masonry;
+        _config.Set(LayoutKey(kind), masonry ? LayoutMasonry : LayoutGrid);
+        Changed?.Invoke();
+    }
+
     private static bool ReadTitlesOnHover(IPluginConfig config)
     {
         try
         {
             return string.Equals(config.Get(TitlesKey, TitlesAlways), TitlesHover, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static bool ReadMasonry(IPluginConfig config, string kind)
+    {
+        try
+        {
+            return string.Equals(config.Get(LayoutKey(kind), LayoutGrid), LayoutMasonry, StringComparison.OrdinalIgnoreCase);
         }
         catch (Exception)
         {

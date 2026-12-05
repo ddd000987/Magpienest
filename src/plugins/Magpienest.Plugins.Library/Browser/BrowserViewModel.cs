@@ -39,18 +39,22 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
     public const double MinTileWidth = 120;
     public const double MaxTileWidth = 360;
     public const double DefaultTileWidth = 180;
+    public const double MasonryChromePadding = 20;
     public const double MinFolderPaneWidth = 160;
     public const double MaxFolderPaneWidth = 640;
     public const double DefaultFolderPaneWidth = 240;
 
     private static readonly TimeSpan SearchDelay = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan ChangeDelay = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan LayoutDelay = TimeSpan.FromMilliseconds(150);
 
     private readonly BrowserServices _services;
     private readonly IPluginContext _owner;
     private readonly Debouncer _searchDebounce;
     private readonly Debouncer _changeDebounce;
+    private readonly Debouncer _layoutDebounce;
     private readonly HashSet<string> _selectedTags = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<long, double> _thumbnailAspects = [];
     private Dictionary<long, TileViewModel> _tilesById = [];
     private HashSet<long> _selectedIds = [];
     private IReadOnlyList<LibrarySource> _sources = [];
@@ -73,6 +77,7 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
         Options = options;
         _searchDebounce = new Debouncer(SearchDelay, services.Delay, services.Log);
         _changeDebounce = new Debouncer(ChangeDelay, services.Delay, services.Log);
+        _layoutDebounce = new Debouncer(LayoutDelay, services.Delay, services.Log);
         Details = new DetailsViewModel(services, options);
 
         var sorts = options.Sorts.Count > 0 ? options.Sorts : [options.DefaultSort];
@@ -114,8 +119,8 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
     /// <summary>The most recent item refresh (tests await it).</summary>
     public Task LastRefresh { get; private set; } = Task.CompletedTask;
 
-    /// <summary>The most recent debounced reload or search (tests await it).</summary>
-    public Task PendingDebounce => Task.WhenAll(_searchDebounce.Last, _changeDebounce.Last);
+    /// <summary>The most recent debounced reload, search or masonry layout bump (tests await it).</summary>
+    public Task PendingDebounce => Task.WhenAll(_searchDebounce.Last, _changeDebounce.Last, _layoutDebounce.Last);
 
     public IReadOnlyList<TileViewModel> Items { get; private set; } = [];
 
@@ -162,8 +167,13 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
     public partial bool ShowMissing { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ThumbnailWidth), nameof(ThumbnailHeight), nameof(CellWidth), nameof(CellHeight), nameof(CellSize))]
+    [NotifyPropertyChangedFor(nameof(ThumbnailWidth), nameof(ThumbnailHeight), nameof(ThumbnailRowHeight),
+        nameof(CellWidth), nameof(CellHeight), nameof(CellSize), nameof(MasonryColumnWidth))]
     public partial double TileWidth { get; set; }
+
+    /// <summary>Incremented when items are refreshed so the masonry panel invalidates cached geometry when aspects change.</summary>
+    [ObservableProperty]
+    public partial int LayoutVersion { get; private set; }
 
     [ObservableProperty]
     public partial bool IsDetailsVisible { get; set; }
@@ -199,6 +209,15 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
 
     public Stretch ThumbnailStretch => Options.ThumbnailStretch;
 
+    /// <summary>True when this browser's kind provides item aspect ratios and can use masonry layout.</summary>
+    public bool SupportsMasonry => Options.ItemAspectRatio is not null;
+
+    /// <summary>True when this browser is currently displaying items in masonry layout.</summary>
+    public bool IsMasonry => SupportsMasonry && _services.Preferences.IsMasonry(Kind);
+
+    /// <summary>Thumbnail stretch: masonry always fills the column width with <see cref="Stretch.Uniform"/>.</summary>
+    public Stretch EffectiveThumbnailStretch => IsMasonry ? Stretch.Uniform : Options.ThumbnailStretch;
+
     /// <summary>Tiles show their title as a tooltip unless something else follows the mouse on them (hover preview).</summary>
     public bool ShowTileToolTip => Options.TileHovered is null;
 
@@ -206,11 +225,21 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
 
     public double ThumbnailHeight => Math.Round(TileWidth / (Options.TileAspectRatio > 0 ? Options.TileAspectRatio : 1.0));
 
+    /// <summary>Row height of the picture area in the tile template: fixed in grid mode, star in masonry mode.</summary>
+    public System.Windows.GridLength ThumbnailRowHeight =>
+        IsMasonry ? new System.Windows.GridLength(1, System.Windows.GridUnitType.Star) : new System.Windows.GridLength(ThumbnailHeight);
+
     /// <summary>True when tile names are hidden below the thumbnail and shown on hover instead.</summary>
     public bool TitlesOnHover => _services.Preferences.TitlesOnHover;
 
     /// <summary>Container width: tile plus 8 px padding on each side.</summary>
     public double CellWidth => TileWidth + 16;
+
+    /// <summary>Container width in masonry mode: tile width plus frame chrome (20 px) so the picture fills <see cref="TileWidth"/>.</summary>
+    public double MasonryColumnWidth => TileWidth + MasonryChromePadding;
+
+    /// <summary>Extra height reserved for title/subtitle rows in masonry mode (0 when titles are shown on hover).</summary>
+    public double MasonryTitleHeight => TitlesOnHover ? 0 : 26 + (Options.Subtitle is null ? 0 : 18);
 
     /// <summary>Container height: padding, thumbnail, and (when titles are always shown) title and optional subtitle lines.</summary>
     public double CellHeight => TitlesOnHover
@@ -312,11 +341,12 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
         LocSource.Instance.PropertyChanged -= OnLanguageChanged;
         _searchDebounce.Dispose();
         _changeDebounce.Dispose();
+        _layoutDebounce.Dispose();
         _query?.Cancel();
         Details.Cancel();
         foreach (var tile in Items)
         {
-            tile.Detach();
+            tile.DetachAll();
         }
     }
 
@@ -371,7 +401,8 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
             }
             else
             {
-                tile = new TileViewModel(item, _services.Thumbnails, Options);
+                var cachedAspect = _thumbnailAspects.TryGetValue(item.Id, out var aspect) ? aspect : (double?)null;
+                tile = new TileViewModel(item, _services.Thumbnails, Options, cachedAspect, OnTileAspectChanged);
             }
 
             tiles.Add(tile);
@@ -382,6 +413,8 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
         _tilesById = byId;
         Items = tiles;
         _loaded = true;
+        _layoutDebounce.Cancel();
+        LayoutVersion++;
         OnPropertyChanged(nameof(Items));
         RaiseEmptyStates();
         ItemsReplaced?.Invoke(new ItemsReplacedArgs(tiles, selected, preserveScroll));
@@ -499,6 +532,30 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
                 node.SetLabels(0, []);
             }
         }
+    }
+
+    private void OnTileAspectChanged(long id, double aspect)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _thumbnailAspects[id] = aspect;
+        if (!IsMasonry)
+        {
+            return;
+        }
+
+        _layoutDebounce.Schedule(() =>
+        {
+            if (!_disposed && IsMasonry)
+            {
+                LayoutVersion++;
+            }
+
+            return Task.CompletedTask;
+        });
     }
 
     private void OnFolderSelected(FolderNode node)
@@ -624,6 +681,10 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(TitlesOnHover));
         OnPropertyChanged(nameof(CellHeight));
         OnPropertyChanged(nameof(CellSize));
+        OnPropertyChanged(nameof(IsMasonry));
+        OnPropertyChanged(nameof(EffectiveThumbnailStretch));
+        OnPropertyChanged(nameof(MasonryTitleHeight));
+        OnPropertyChanged(nameof(ThumbnailRowHeight));
     }
 
     private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e)

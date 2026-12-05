@@ -70,5 +70,23 @@
                   ToolTip="{sdk:Loc Library.Settings.ItemNames}" />
       </Grid>
     </Border>
+    <ItemsControl ItemsSource="{Binding GalleryLayouts}" Focusable="False">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Border Style="{StaticResource Card}">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="{Binding Label}" VerticalAlignment="Center" Margin="0,0,16,0" />
+              <ComboBox Grid.Column="1" MinWidth="160" VerticalAlignment="Center"
+                        ItemsSource="{Binding LayoutModes}" SelectedItem="{Binding SelectedLayout}" DisplayMemberPath="Label"
+                        ToolTip="{Binding Label}" />
+            </Grid>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
   </StackPanel>
 </UserControl>

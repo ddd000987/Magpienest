@@ -13,6 +13,11 @@ internal sealed class LibraryBrowserFactory(BrowserServices services) : ILibrary
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(options);
+        if (options.ItemAspectRatio is not null)
+        {
+            services.Preferences.RegisterMasonryKind(options.Kind);
+        }
+
         var vm = new BrowserViewModel(services, owner, options);
         _live.Add(vm);
         owner.Track(() =>

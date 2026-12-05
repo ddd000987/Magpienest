@@ -45,6 +45,30 @@ internal sealed class NullThumbnails : IThumbnailService
         Task.FromResult<BitmapSource?>(null);
 }
 
+internal sealed class FakeThumbnails(Func<LibraryItem, ImageSource?> get) : IThumbnailService
+{
+    public void RegisterProvider(IPluginContext owner, string kind, IThumbnailProvider provider) { }
+
+    public Task<ImageSource?> GetAsync(LibraryItem item, CancellationToken ct = default) => Task.FromResult(get(item));
+
+    public Task<byte[]?> GetJpegAsync(LibraryItem item, CancellationToken ct = default) => Task.FromResult<byte[]?>(null);
+
+    public Task InvalidateAsync(LibraryItem item) => Task.CompletedTask;
+
+    public Task ClearCacheAsync() => Task.CompletedTask;
+
+    public Task<BitmapSource?> GetShellImageAsync(string path, int pixelSize, bool iconOnly, CancellationToken ct = default) =>
+        Task.FromResult<BitmapSource?>(null);
+
+    public static BitmapSource SolidBitmap(int width, int height)
+    {
+        var stride = width * 4;
+        var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, new byte[stride * height], stride);
+        bitmap.Freeze();
+        return bitmap;
+    }
+}
+
 /// <summary>Records toasts; dialogs return <see cref="ConfirmResult"/>; the rest is unsupported.</summary>
 internal sealed class FakeShell : IShellService
 {
@@ -142,13 +166,14 @@ internal static class BrowserHarness
         Func<TimeSpan, CancellationToken, Task>? delay = null,
         FakeShell? shell = null,
         BrowserPreferences? preferences = null,
-        IPluginConfig? config = null)
+        IPluginConfig? config = null,
+        IThumbnailService? thumbnails = null)
     {
         config ??= new MemoryConfig();
         return new()
         {
             Library = library,
-            Thumbnails = new NullThumbnails(),
+            Thumbnails = thumbnails ?? new NullThumbnails(),
             Shell = shell ?? new FakeShell(),
             Config = config,
             Preferences = preferences ?? new BrowserPreferences(config),

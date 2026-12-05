@@ -14,6 +14,7 @@ internal sealed partial class BrowserView : UserControl
     private readonly BrowserViewModel _vm;
     private bool _syncingSelection;
     private ScrollViewer? _scroll;
+    private int _selectionAnchorIndex = -1;
 
     public BrowserView(BrowserViewModel vm)
     {
@@ -42,13 +43,25 @@ internal sealed partial class BrowserView : UserControl
         long? anchorId = null;
         double anchorDelta = 0, oldOffset = 0;
         var rowHeight = Math.Max(1, _vm.CellHeight);
+        var masonryMode = _vm.IsMasonry;
         if (e.PreserveScroll && scroll is not null && old is { Count: > 0 })
         {
-            perRow = Math.Max(1, (int)(scroll.ViewportWidth / Math.Max(1, _vm.CellWidth)));
             oldOffset = scroll.VerticalOffset;
-            var topRow = (int)(oldOffset / rowHeight);
-            anchorId = old[Math.Min(topRow * perRow, old.Count - 1)].Id;
-            anchorDelta = oldOffset - (topRow * rowHeight);
+            if (masonryMode && FindChild<MasonryPanel>(Tiles) is { } masonry)
+            {
+                if (masonry.GetScrollAnchor(old) is { } anchor)
+                {
+                    anchorId = anchor.Id;
+                    anchorDelta = anchor.Delta;
+                }
+            }
+            else
+            {
+                perRow = Math.Max(1, (int)(scroll.ViewportWidth / Math.Max(1, _vm.CellWidth)));
+                var topRow = (int)(oldOffset / rowHeight);
+                anchorId = old[Math.Min(topRow * perRow, old.Count - 1)].Id;
+                anchorDelta = oldOffset - (topRow * rowHeight);
+            }
         }
 
         _syncingSelection = true;
@@ -78,17 +91,33 @@ internal sealed partial class BrowserView : UserControl
             return;
         }
 
-        var target = oldOffset;
+        var matchIndex = -1;
         for (var i = 0; i < e.Items.Count; i++)
         {
             if (e.Items[i].Id == id)
             {
-                target = (i / perRow * rowHeight) + anchorDelta;
+                matchIndex = i;
                 break;
             }
         }
 
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => scroll.ScrollToVerticalOffset(target));
+        if (masonryMode)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+            {
+                var target = oldOffset;
+                if (matchIndex >= 0 && FindChild<MasonryPanel>(Tiles) is { } panel && panel.GetItemTop(matchIndex) is { } top)
+                {
+                    target = top + anchorDelta;
+                }
+
+                scroll.ScrollToVerticalOffset(target);
+            });
+            return;
+        }
+
+        var gridTarget = matchIndex >= 0 ? (matchIndex / perRow * rowHeight) + anchorDelta : oldOffset;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => scroll.ScrollToVerticalOffset(gridTarget));
     }
 
     private TileViewModel? CurrentTile() =>
@@ -126,6 +155,114 @@ internal sealed partial class BrowserView : UserControl
             _vm.RemoveSelectedCommand.Execute(null);
             e.Handled = true;
         }
+        else if (_vm.IsMasonry && TryMapMasonryNavKey(e.Key, out var direction))
+        {
+            HandleMasonryNavigation(direction, e);
+        }
+    }
+
+    private static bool TryMapMasonryNavKey(Key key, out MasonryNavDirection direction)
+    {
+        switch (key)
+        {
+            case Key.Up: direction = MasonryNavDirection.Up; return true;
+            case Key.Down: direction = MasonryNavDirection.Down; return true;
+            case Key.Left: direction = MasonryNavDirection.Left; return true;
+            case Key.Right: direction = MasonryNavDirection.Right; return true;
+            case Key.Home: direction = MasonryNavDirection.Home; return true;
+            case Key.End: direction = MasonryNavDirection.End; return true;
+            case Key.PageUp: direction = MasonryNavDirection.PageUp; return true;
+            case Key.PageDown: direction = MasonryNavDirection.PageDown; return true;
+            default: direction = default; return false;
+        }
+    }
+
+    private void HandleMasonryNavigation(MasonryNavDirection direction, KeyEventArgs e)
+    {
+        var items = _vm.Items;
+        if (items.Count == 0 || FindChild<MasonryPanel>(Tiles) is not { } masonry)
+        {
+            return;
+        }
+
+        var currentTile = CurrentTile();
+        var currentIndex = currentTile is null ? -1 : IndexOfTile(items, currentTile);
+        var targetIndex = currentIndex < 0
+            ? (direction is MasonryNavDirection.End ? items.Count - 1 : 0)
+            : masonry.Navigate(currentIndex, direction);
+        if (targetIndex < 0 || targetIndex >= items.Count)
+        {
+            return;
+        }
+
+        var modifiers = Keyboard.Modifiers;
+        var shift = (modifiers & ModifierKeys.Shift) != 0;
+        var ctrl = (modifiers & ModifierKeys.Control) != 0;
+        var targetTile = items[targetIndex];
+
+        if (shift)
+        {
+            var anchor = _selectionAnchorIndex >= 0 && _selectionAnchorIndex < items.Count
+                ? _selectionAnchorIndex
+                : Math.Max(0, currentIndex);
+            _selectionAnchorIndex = anchor;
+            var start = Math.Min(anchor, targetIndex);
+            var end = Math.Max(anchor, targetIndex);
+            var selected = new List<TileViewModel>(end - start + 1);
+            if (ctrl)
+            {
+                var existing = new HashSet<TileViewModel>(Tiles.SelectedItems.Cast<TileViewModel>());
+                selected.AddRange(existing);
+                for (var i = start; i <= end; i++)
+                {
+                    if (existing.Add(items[i]))
+                    {
+                        selected.Add(items[i]);
+                    }
+                }
+            }
+            else
+            {
+                for (var i = start; i <= end; i++)
+                {
+                    selected.Add(items[i]);
+                }
+            }
+
+            Tiles.SetSelection(selected);
+        }
+        else if (!ctrl)
+        {
+            _selectionAnchorIndex = targetIndex;
+            Tiles.SetSelection([targetTile]);
+        }
+
+        Tiles.ScrollIntoView(targetTile);
+        Tiles.UpdateLayout();
+        if (Tiles.ItemContainerGenerator.ContainerFromIndex(targetIndex) is ListBoxItem container)
+        {
+            container.Focus();
+        }
+        else
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+                (Tiles.ItemContainerGenerator.ContainerFromIndex(targetIndex) as ListBoxItem)?.Focus());
+        }
+
+        e.Handled = true;
+    }
+
+    private static int IndexOfTile(IReadOnlyList<TileViewModel> items, TileViewModel tile)
+    {
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (ReferenceEquals(items[i], tile))
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     // ---- grid ----------------------------------------------------------------------------------
@@ -134,7 +271,17 @@ internal sealed partial class BrowserView : UserControl
     {
         if (!_syncingSelection)
         {
-            _vm.SetSelection([.. Tiles.SelectedItems.Cast<TileViewModel>()]);
+            var selected = Tiles.SelectedItems.Cast<TileViewModel>().ToList();
+            if (selected.Count == 1)
+            {
+                _selectionAnchorIndex = IndexOfTile(_vm.Items, selected[0]);
+            }
+            else if (selected.Count == 0)
+            {
+                _selectionAnchorIndex = -1;
+            }
+
+            _vm.SetSelection(selected);
         }
     }
 
@@ -147,21 +294,9 @@ internal sealed partial class BrowserView : UserControl
         }
     }
 
-    private void Tile_Loaded(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: TileViewModel tile })
-        {
-            tile.Attach();
-        }
-    }
+    private void Tile_Loaded(object sender, RoutedEventArgs e) => TileContainerHooks.OnLoaded(sender, e);
 
-    private void Tile_Unloaded(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: TileViewModel tile })
-        {
-            tile.Detach();
-        }
-    }
+    private void Tile_Unloaded(object sender, RoutedEventArgs e) => TileContainerHooks.OnUnloaded(sender, e);
 
     private void Tile_MouseEnter(object sender, MouseEventArgs e)
     {
@@ -171,14 +306,8 @@ internal sealed partial class BrowserView : UserControl
         }
     }
 
-    private void Tile_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
-    {
-        (e.OldValue as TileViewModel)?.Detach();
-        if (sender is FrameworkElement { IsLoaded: true } && e.NewValue is TileViewModel tile)
-        {
-            tile.Attach();
-        }
-    }
+    private void Tile_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e) =>
+        TileContainerHooks.OnDataContextChanged(sender, e);
 
     private void FoldersButton_Click(object sender, RoutedEventArgs e)
     {

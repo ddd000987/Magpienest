@@ -48,7 +48,7 @@
       <Setter Property="Margin" Value="0,12,0,4" />
     </Style>
 
-    <!-- Grid container: fixed size, selection frame, no Fluent list pill. -->
+    <!-- Grid/masonry container: fixed size in grid, panel-arranged in masonry, selection frame, no Fluent list pill. -->
     <Style x:Key="TileContainer" TargetType="ListBoxItem">
       <Setter Property="Width" Value="{Binding DataContext.CellWidth, RelativeSource={RelativeSource AncestorType=ListBox}}" />
       <Setter Property="Height" Value="{Binding DataContext.CellHeight, RelativeSource={RelativeSource AncestorType=ListBox}}" />
@@ -86,7 +86,28 @@
           </ControlTemplate>
         </Setter.Value>
       </Setter>
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding DataContext.IsMasonry, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
+          <Setter Property="Width" Value="Auto" />
+          <Setter Property="Height" Value="Auto" />
+          <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+          <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        </DataTrigger>
+      </Style.Triggers>
     </Style>
+
+    <ItemsPanelTemplate x:Key="GridItemsPanel">
+      <wpftk:VirtualizingWrapPanel ItemSize="{Binding CellSize}" SpacingMode="Uniform" StretchItems="False"
+                                   Orientation="Horizontal" />
+    </ItemsPanelTemplate>
+
+    <ItemsPanelTemplate x:Key="MasonryItemsPanel">
+      <local:MasonryPanel ColumnWidth="{Binding MasonryColumnWidth}"
+                          Gap="8"
+                          TitleHeight="{Binding MasonryTitleHeight}"
+                          ChromePadding="20"
+                          LayoutVersion="{Binding LayoutVersion}" />
+    </ItemsPanelTemplate>
 
     <DataTemplate x:Key="TileTemplate" DataType="{x:Type local:TileViewModel}">
       <Grid x:Name="TileRoot" Background="Transparent"
@@ -95,7 +116,7 @@
             ToolTip="{Binding Title}" ToolTipService.InitialShowDelay="800"
             ToolTipService.IsEnabled="{Binding DataContext.ShowTileToolTip, RelativeSource={RelativeSource AncestorType=ListBox}}">
         <Grid.RowDefinitions>
-          <RowDefinition Height="{Binding DataContext.ThumbnailHeight, RelativeSource={RelativeSource AncestorType=ListBox}}" />
+          <RowDefinition Height="{Binding DataContext.ThumbnailRowHeight, RelativeSource={RelativeSource AncestorType=ListBox}}" />
           <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <Border CornerRadius="4" ClipToBounds="True" Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}">
@@ -104,7 +125,7 @@
                        Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                        Visibility="{Binding ShowPlaceholder, Converter={StaticResource BoolToVisibility}}" />
             <Image Source="{Binding Thumbnail}" RenderOptions.BitmapScalingMode="HighQuality"
-                   Stretch="{Binding DataContext.ThumbnailStretch, RelativeSource={RelativeSource AncestorType=ListBox}}" />
+                   Stretch="{Binding DataContext.EffectiveThumbnailStretch, RelativeSource={RelativeSource AncestorType=ListBox}}" />
             <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4" Padding="4" CornerRadius="4"
                     Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" Opacity="0.9"
                     Visibility="{Binding IsFavorite, Converter={StaticResource BoolToVisibility}}">
@@ -405,12 +426,16 @@
                            ScrollViewer.CanContentScroll="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                            SelectionChanged="Tiles_SelectionChanged" PreviewKeyDown="Tiles_PreviewKeyDown"
                            ContextMenuOpening="Tiles_ContextMenuOpening">
-          <ListBox.ItemsPanel>
-            <ItemsPanelTemplate>
-              <wpftk:VirtualizingWrapPanel ItemSize="{Binding CellSize}" SpacingMode="Uniform" StretchItems="False"
-                                           Orientation="Horizontal" />
-            </ItemsPanelTemplate>
-          </ListBox.ItemsPanel>
+          <ListBox.Style>
+            <Style TargetType="local:TileListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+              <Setter Property="ItemsPanel" Value="{StaticResource GridItemsPanel}" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding IsMasonry}" Value="True">
+                  <Setter Property="ItemsPanel" Value="{StaticResource MasonryItemsPanel}" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </ListBox.Style>
           <ListBox.ContextMenu>
             <ContextMenu x:Name="TileMenu" />
           </ListBox.ContextMenu>

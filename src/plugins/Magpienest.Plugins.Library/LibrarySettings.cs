@@ -78,6 +78,37 @@ internal sealed class MissingKindRow(ItemKindDescriptor kind, LibrarySettingsVie
     public IAsyncRelayCommand RemoveMissingCommand { get; } = new AsyncRelayCommand(() => owner.RemoveMissingAsync(kind));
 }
 
+/// <summary>One kind's gallery layout choice (Grid / Masonry) in Settings → Library → Gallery.</summary>
+internal sealed partial class GalleryLayoutRow : ObservableObject
+{
+    private readonly ItemKindDescriptor _kind;
+    private readonly Browser.BrowserPreferences _preferences;
+
+    public GalleryLayoutRow(ItemKindDescriptor kind, Browser.BrowserPreferences preferences)
+    {
+        _kind = kind;
+        _preferences = preferences;
+        LayoutModes =
+        [
+            new(false, "Library.Settings.LayoutGrid"),
+            new(true, "Library.Settings.LayoutMasonry"),
+        ];
+        SelectedLayout = LayoutModes.First(o => o.Value == preferences.IsMasonry(kind.Id));
+    }
+
+    public string KindId => _kind.Id;
+
+    public string Label => Loc.Format("Library.Settings.GalleryLayout", Loc.Get(_kind.DisplayNameKey));
+
+    public IReadOnlyList<Browser.LocalizedOption<bool>> LayoutModes { get; }
+
+    [ObservableProperty]
+    public partial Browser.LocalizedOption<bool> SelectedLayout { get; set; }
+
+    partial void OnSelectedLayoutChanged(Browser.LocalizedOption<bool> value) =>
+        _preferences.SetMasonry(_kind.Id, value.Value);
+}
+
 /// <summary>Settings section "library".</summary>
 internal sealed partial class LibrarySettingsViewModel : ObservableObject
 {
@@ -104,6 +135,10 @@ internal sealed partial class LibrarySettingsViewModel : ObservableObject
         foreach (var kind in library.Kinds)
         {
             Kinds.Add(new MissingKindRow(kind, this));
+            if (preferences.SupportsMasonry(kind.Id))
+            {
+                GalleryLayouts.Add(new GalleryLayoutRow(kind, preferences));
+            }
         }
 
         UpdateCacheSize();
@@ -125,6 +160,8 @@ internal sealed partial class LibrarySettingsViewModel : ObservableObject
     public partial string CacheSizeText { get; private set; } = "";
 
     public ObservableCollection<MissingKindRow> Kinds { get; } = [];
+
+    public ObservableCollection<GalleryLayoutRow> GalleryLayouts { get; } = [];
 
     public bool HasKinds => Kinds.Count > 0;
 
