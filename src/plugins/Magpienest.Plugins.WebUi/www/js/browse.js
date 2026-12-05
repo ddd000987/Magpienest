@@ -19,6 +19,7 @@ const OPEN_ICONS = { view: "image", read: "book", play: "play" };
 
 const SORTS = [
   ["title", "WebUi.Web.Sort.Title"],
+  ["folderAndName", "WebUi.Web.Sort.FolderAndName"],
   ["addedAt", "WebUi.Web.Sort.AddedAt"],
   ["lastOpenedAt", "WebUi.Web.Sort.LastOpenedAt"],
   ["rating", "WebUi.Web.Sort.Rating"],

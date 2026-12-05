@@ -175,6 +175,8 @@ public enum ItemSort
     TimeSpent,
     /// <summary>Progress fraction.</summary>
     Progress,
+    /// <summary>Folder, then file name, both in natural order.</summary>
+    FolderAndName,
 }
 
 /// <summary>An item query.</summary>

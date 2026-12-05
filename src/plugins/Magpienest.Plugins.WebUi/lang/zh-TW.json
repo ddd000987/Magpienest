@@ -164,6 +164,7 @@
   "WebUi.Web.Sort.Ascending": "遞增",
   "WebUi.Web.Sort.Descending": "遞減",
   "WebUi.Web.Sort.Title": "標題",
+  "WebUi.Web.Sort.FolderAndName": "資料夾＋檔名",
   "WebUi.Web.Sort.AddedAt": "加入日期",
   "WebUi.Web.Sort.LastOpenedAt": "上次開啟",
   "WebUi.Web.Sort.Rating": "評分",

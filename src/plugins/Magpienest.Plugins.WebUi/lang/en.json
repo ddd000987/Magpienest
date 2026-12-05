@@ -164,6 +164,7 @@
   "WebUi.Web.Sort.Ascending": "Ascending",
   "WebUi.Web.Sort.Descending": "Descending",
   "WebUi.Web.Sort.Title": "Title",
+  "WebUi.Web.Sort.FolderAndName": "Folder, then name",
   "WebUi.Web.Sort.AddedAt": "Date added",
   "WebUi.Web.Sort.LastOpenedAt": "Last opened",
   "WebUi.Web.Sort.Rating": "Rating",

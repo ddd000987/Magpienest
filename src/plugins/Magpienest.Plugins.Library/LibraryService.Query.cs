@@ -17,7 +17,7 @@ internal sealed partial class LibraryService
 
     private List<LibraryItem> QueryCore(SqliteConnection connection, ItemQuery query, CancellationToken ct)
     {
-        var naturalSort = query.Sort is ItemSort.Title or ItemSort.Path;
+        var naturalSort = query.Sort is ItemSort.Title or ItemSort.Path or ItemSort.FolderAndName;
         using var command = connection.CreateCommand();
         var folders = new FolderFilter(connection, command, query.Kind, LoadFolderLabels(connection, query.Kind));
         // With rated folders an item's rating may come from its folder: that order is also made here, not in SQLite.
@@ -55,7 +55,9 @@ internal sealed partial class LibraryService
             // Natural order is not expressible in SQLite: sort here, then apply the limit.
             items = ratingSort
                 ? SortByRating(ApplyFolderLabels(items, folders.Folders), query.Descending)
-                : SortNaturally(items, query.Sort == ItemSort.Title, query.Descending);
+                : query.Sort == ItemSort.FolderAndName
+                    ? SortByFolderAndName(items, query.Descending)
+                    : SortNaturally(items, query.Sort == ItemSort.Title, query.Descending);
             if (query.Limit is { } limit && limit < items.Count)
             {
                 items = items.GetRange(0, Math.Max(0, limit));
@@ -81,6 +83,33 @@ internal sealed partial class LibraryService
         return (descending
             ? items.OrderByDescending(key, LibraryRules.Natural).ThenBy(i => i.Id)
             : items.OrderBy(key, LibraryRules.Natural).ThenBy(i => i.Id)).ToList();
+    }
+
+    /// <summary>By directory then file name, both in natural order, then by id ascending.</summary>
+    private static List<LibraryItem> SortByFolderAndName(List<LibraryItem> items, bool descending)
+    {
+        static string DirectoryKey(LibraryItem item) => Path.GetDirectoryName(item.Path) ?? "";
+        static string FileNameKey(LibraryItem item) => Path.GetFileName(item.Path);
+
+        if (items.Count >= ParallelSortThreshold)
+        {
+            var parallel = items.AsParallel();
+            return (descending
+                ? parallel.OrderByDescending(DirectoryKey, LibraryRules.Natural)
+                    .ThenByDescending(FileNameKey, LibraryRules.Natural)
+                    .ThenBy(i => i.Id)
+                : parallel.OrderBy(DirectoryKey, LibraryRules.Natural)
+                    .ThenBy(FileNameKey, LibraryRules.Natural)
+                    .ThenBy(i => i.Id)).ToList();
+        }
+
+        return (descending
+            ? items.OrderByDescending(DirectoryKey, LibraryRules.Natural)
+                .ThenByDescending(FileNameKey, LibraryRules.Natural)
+                .ThenBy(i => i.Id)
+            : items.OrderBy(DirectoryKey, LibraryRules.Natural)
+                .ThenBy(FileNameKey, LibraryRules.Natural)
+                .ThenBy(i => i.Id)).ToList();
     }
 
     /// <summary>By the rating an item counts with (its own, else its folder's), then by id as the SQL sorts do.</summary>

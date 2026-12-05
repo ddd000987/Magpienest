@@ -52,6 +52,7 @@
   "Library.Sort.FileSize": "檔案大小",
   "Library.Sort.TimeSpent": "花費時間",
   "Library.Sort.Progress": "進度",
+  "Library.Sort.FolderAndName": "資料夾＋檔名",
 
   "Library.Status.None": "無狀態",
   "Library.Status.InProgress": "進行中",

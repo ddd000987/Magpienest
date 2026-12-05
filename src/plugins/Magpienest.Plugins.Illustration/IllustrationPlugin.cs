@@ -54,7 +54,7 @@ public sealed class IllustrationPlugin : Plugin
                 OpenItem = request => OpenAsync(request, viewer, library, shell, ctx.Log),
                 TileAspectRatio = 1.0,
                 ThumbnailStretch = Stretch.Uniform,
-                Sorts = [ItemSort.Title, ItemSort.AddedAt, ItemSort.FileModified, ItemSort.Rating, ItemSort.FileSize],
+                Sorts = [ItemSort.Title, ItemSort.FolderAndName, ItemSort.AddedAt, ItemSort.FileModified, ItemSort.Rating, ItemSort.FileSize],
                 DefaultSort = ItemSort.Title,
                 Commands = windows is null ? [] : [WindowCommand(windows, shell, ctx.Log)],
                 TileHovered = hover is null ? null : (tile, item) => Preview(hover, tile, item),

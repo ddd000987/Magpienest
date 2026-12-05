@@ -52,6 +52,7 @@
   "Library.Sort.FileSize": "File size",
   "Library.Sort.TimeSpent": "Time spent",
   "Library.Sort.Progress": "Progress",
+  "Library.Sort.FolderAndName": "Folder, then name",
 
   "Library.Status.None": "No status",
   "Library.Status.InProgress": "In progress",

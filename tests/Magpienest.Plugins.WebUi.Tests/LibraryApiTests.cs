@@ -119,6 +119,9 @@ public sealed class LibraryApiTests : IAsyncLifetime
         Assert.Equal(ItemSort.AddedAt, query.Sort);
         Assert.True(query.Descending);
 
+        await GetJsonAsync("/api/items?kind=illustration&sort=folderAndName");
+        Assert.Equal(ItemSort.FolderAndName, _library.LastQuery!.Sort);
+
         await GetJsonAsync("/api/items?kind=comic&text=1%2B1%3D2%25");
         Assert.Equal("1+1=2%", _library.LastQuery!.Text);
     }

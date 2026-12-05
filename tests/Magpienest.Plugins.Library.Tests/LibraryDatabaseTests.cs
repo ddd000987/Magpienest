@@ -484,6 +484,24 @@ public sealed class LibraryDatabaseTests : IDisposable
     }
 
     [Fact]
+    public async Task FolderAndNameSortsByDirectoryThenFileNameNaturally()
+    {
+        await _lib.AddAsync(Kind, @"C:\root\A B\1.jpg", "AB-1");
+        await _lib.AddAsync(Kind, @"C:\root\A\10.jpg", "A-10");
+        await _lib.AddAsync(Kind, @"C:\root\A\2.jpg", "A-2");
+        await _lib.AddAsync(Kind, @"C:\root\root.jpg", "root");
+
+        Assert.Equal(["root", "A-2", "A-10", "AB-1"],
+            await TitlesAsync(new ItemQuery { Kind = Kind, Sort = ItemSort.FolderAndName }));
+        Assert.Equal(["AB-1", "A-10", "A-2", "root"],
+            await TitlesAsync(new ItemQuery { Kind = Kind, Sort = ItemSort.FolderAndName, Descending = true }));
+        Assert.Equal(["root", "A-2"],
+            await TitlesAsync(new ItemQuery { Kind = Kind, Sort = ItemSort.FolderAndName, Limit = 2 }));
+        Assert.Equal(["AB-1", "A-10"],
+            await TitlesAsync(new ItemQuery { Kind = Kind, Sort = ItemSort.FolderAndName, Descending = true, Limit = 2 }));
+    }
+
+    [Fact]
     public async Task DirectoriesListsNonMissingFoldersNaturally()
     {
         await _lib.AddAsync(Kind, @"C:\lib\vol 10\a.png");
