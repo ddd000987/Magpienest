@@ -26,12 +26,15 @@ public sealed class LibraryPlugin : Plugin
         ctx.Track(service);
         ctx.Provide<ILibraryService>(service);
 
+        var preferences = new BrowserPreferences(ctx.Config);
+
         var browsers = new LibraryBrowserFactory(new BrowserServices
         {
             Library = service,
             Thumbnails = ctx.Get<IThumbnailService>(),
             Shell = shell,
             Config = ctx.Config,
+            Preferences = preferences,
             Log = ctx.Log,
         });
         ctx.On<LibraryChanged>(browsers.OnLibraryChanged);
@@ -47,7 +50,7 @@ public sealed class LibraryPlugin : Plugin
             Order = 100,
             CreateView = () => new LibrarySettingsView
             {
-                DataContext = new LibrarySettingsViewModel(ctx, service, ctx.Get<IThumbnailService>(), shell),
+                DataContext = new LibrarySettingsViewModel(ctx, service, ctx.Get<IThumbnailService>(), shell, preferences),
             },
         });
 

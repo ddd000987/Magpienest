@@ -137,16 +137,26 @@ internal sealed class ManualDelay
 
 internal static class BrowserHarness
 {
-    public static BrowserServices Services(ILibraryService library, Func<TimeSpan, CancellationToken, Task>? delay = null, FakeShell? shell = null) => new()
+    public static BrowserServices Services(
+        ILibraryService library,
+        Func<TimeSpan, CancellationToken, Task>? delay = null,
+        FakeShell? shell = null,
+        BrowserPreferences? preferences = null,
+        IPluginConfig? config = null)
     {
-        Library = library,
-        Thumbnails = new NullThumbnails(),
-        Shell = shell ?? new FakeShell(),
-        Config = new MemoryConfig(),
-        Log = new NullLog(),
-        Delay = delay ?? ((_, _) => Task.CompletedTask),
-        PickFolder = () => null,
-    };
+        config ??= new MemoryConfig();
+        return new()
+        {
+            Library = library,
+            Thumbnails = new NullThumbnails(),
+            Shell = shell ?? new FakeShell(),
+            Config = config,
+            Preferences = preferences ?? new BrowserPreferences(config),
+            Log = new NullLog(),
+            Delay = delay ?? ((_, _) => Task.CompletedTask),
+            PickFolder = () => null,
+        };
+    }
 
     public static BrowserOptions Options(string kind = "test", bool showStatus = false) => new()
     {

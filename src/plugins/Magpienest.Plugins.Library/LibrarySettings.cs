@@ -85,14 +85,22 @@ internal sealed partial class LibrarySettingsViewModel : ObservableObject
     private readonly ILibraryService _library;
     private readonly IThumbnailService _thumbnails;
     private readonly IShellService _shell;
+    private readonly Browser.BrowserPreferences _preferences;
 
-    public LibrarySettingsViewModel(IPluginContext ctx, ILibraryService library, IThumbnailService thumbnails, IShellService shell)
+    public LibrarySettingsViewModel(
+        IPluginContext ctx,
+        ILibraryService library,
+        IThumbnailService thumbnails,
+        IShellService shell,
+        Browser.BrowserPreferences preferences)
     {
         _ctx = ctx;
         _library = library;
         _thumbnails = thumbnails;
         _shell = shell;
+        _preferences = preferences;
         ScanOnStartup = ctx.Config.Get(StartupScan.ConfigKey, true);
+        TitleMode = TitleModes.First(o => o.Value == preferences.TitlesOnHover);
         foreach (var kind in library.Kinds)
         {
             Kinds.Add(new MissingKindRow(kind, this));
@@ -100,6 +108,15 @@ internal sealed partial class LibrarySettingsViewModel : ObservableObject
 
         UpdateCacheSize();
     }
+
+    public IReadOnlyList<Browser.LocalizedOption<bool>> TitleModes { get; } =
+    [
+        new(false, "Library.Settings.ItemNamesAlways"),
+        new(true, "Library.Settings.ItemNamesHover"),
+    ];
+
+    [ObservableProperty]
+    public partial Browser.LocalizedOption<bool> TitleMode { get; set; }
 
     [ObservableProperty]
     public partial bool ScanOnStartup { get; set; }
@@ -112,6 +129,8 @@ internal sealed partial class LibrarySettingsViewModel : ObservableObject
     public bool HasKinds => Kinds.Count > 0;
 
     partial void OnScanOnStartupChanged(bool value) => _ctx.Config.Set(StartupScan.ConfigKey, value);
+
+    partial void OnTitleModeChanged(Browser.LocalizedOption<bool> value) => _preferences.TitlesOnHover = value.Value;
 
     [RelayCommand]
     private async Task ClearCache()

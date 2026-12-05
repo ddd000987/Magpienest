@@ -97,7 +97,6 @@
         <Grid.RowDefinitions>
           <RowDefinition Height="{Binding DataContext.ThumbnailHeight, RelativeSource={RelativeSource AncestorType=ListBox}}" />
           <RowDefinition Height="Auto" />
-          <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <Border CornerRadius="4" ClipToBounds="True" Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}">
           <Grid>
@@ -119,16 +118,53 @@
               <TextBlock Text="&#xE7BA;" Style="{StaticResource Glyph}" FontSize="12"
                          Foreground="{DynamicResource SystemFillColorCautionBrush}" />
             </Border>
+            <Grid x:Name="HoverTitleStrip" VerticalAlignment="Bottom" IsHitTestVisible="False">
+              <Grid.Style>
+                <Style TargetType="Grid">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                  <Style.Triggers>
+                    <MultiDataTrigger>
+                      <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding DataContext.TitlesOnHover, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True" />
+                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                      </MultiDataTrigger.Conditions>
+                      <Setter Property="Visibility" Value="Visible" />
+                    </MultiDataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Grid.Style>
+              <Border Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" Opacity="0.88" />
+              <StackPanel Margin="8,4">
+                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                <TextBlock Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis"
+                           Style="{DynamicResource CaptionTextBlockStyle}"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Visibility="{Binding HasSubtitle, Converter={StaticResource BoolToVisibility}}" />
+              </StackPanel>
+            </Grid>
             <ProgressBar VerticalAlignment="Bottom" Height="3" MinHeight="3" Minimum="0" Maximum="1"
                          Value="{Binding ProgressValue, Mode=OneWay}"
                          Visibility="{Binding HasProgress, Converter={StaticResource BoolToVisibility}}" />
           </Grid>
         </Border>
-        <TextBlock Grid.Row="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" />
-        <TextBlock Grid.Row="2" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis"
-                   Style="{DynamicResource CaptionTextBlockStyle}"
-                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                   Visibility="{Binding HasSubtitle, Converter={StaticResource BoolToVisibility}}" />
+        <StackPanel Grid.Row="1">
+          <StackPanel.Style>
+            <Style TargetType="StackPanel">
+              <Setter Property="Visibility" Value="Visible" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.TitlesOnHover, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </StackPanel.Style>
+          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" />
+          <TextBlock Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis"
+                     Style="{DynamicResource CaptionTextBlockStyle}"
+                     Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                     Visibility="{Binding HasSubtitle, Converter={StaticResource BoolToVisibility}}" />
+        </StackPanel>
       </Grid>
       <DataTemplate.Triggers>
         <DataTrigger Binding="{Binding IsMissing}" Value="True">

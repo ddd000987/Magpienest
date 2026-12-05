@@ -94,6 +94,7 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
         StatusFilter = StatusOptions[0];
         _restoring = false;
 
+        _services.Preferences.Changed += OnPreferencesChanged;
         LocSource.Instance.PropertyChanged += OnLanguageChanged;
         Initialization = InitializeAsync();
     }
@@ -205,11 +206,16 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
 
     public double ThumbnailHeight => Math.Round(TileWidth / (Options.TileAspectRatio > 0 ? Options.TileAspectRatio : 1.0));
 
+    /// <summary>True when tile names are hidden below the thumbnail and shown on hover instead.</summary>
+    public bool TitlesOnHover => _services.Preferences.TitlesOnHover;
+
     /// <summary>Container width: tile plus 8 px padding on each side.</summary>
     public double CellWidth => TileWidth + 16;
 
-    /// <summary>Container height: padding, thumbnail, title line and optional subtitle line.</summary>
-    public double CellHeight => 8 + ThumbnailHeight + 26 + (Options.Subtitle is null ? 0 : 18) + 8;
+    /// <summary>Container height: padding, thumbnail, and (when titles are always shown) title and optional subtitle lines.</summary>
+    public double CellHeight => TitlesOnHover
+        ? 8 + ThumbnailHeight + 8
+        : 8 + ThumbnailHeight + 26 + (Options.Subtitle is null ? 0 : 18) + 8;
 
     public System.Windows.Size CellSize => new(CellWidth, CellHeight);
 
@@ -302,6 +308,7 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
         }
 
         _disposed = true;
+        _services.Preferences.Changed -= OnPreferencesChanged;
         LocSource.Instance.PropertyChanged -= OnLanguageChanged;
         _searchDebounce.Dispose();
         _changeDebounce.Dispose();
@@ -605,6 +612,18 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
         {
             SetConfig("folderTree", value);
         }
+    }
+
+    private void OnPreferencesChanged()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        OnPropertyChanged(nameof(TitlesOnHover));
+        OnPropertyChanged(nameof(CellHeight));
+        OnPropertyChanged(nameof(CellSize));
     }
 
     private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e)

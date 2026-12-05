@@ -16,8 +16,11 @@ internal sealed class BrowserServices
 
     public required IShellService Shell { get; init; }
 
-    /// <summary>The Library plugin's config (browser.&lt;kind&gt;.* keys).</summary>
+    /// <summary>The Library plugin's config (browser.&lt;kind&gt;.* and browser.* keys).</summary>
     public required IPluginConfig Config { get; init; }
+
+    /// <summary>Shared browser display preferences (live updates from settings).</summary>
+    public required BrowserPreferences Preferences { get; init; }
 
     public required ILog Log { get; init; }
 

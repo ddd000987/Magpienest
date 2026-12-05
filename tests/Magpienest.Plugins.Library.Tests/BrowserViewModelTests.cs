@@ -440,4 +440,56 @@ public sealed class BrowserViewModelTests
         Assert.Null(await lib.Service.GetAsync(item.Id));
         Assert.True(File.Exists(file));
     }
+
+    [Fact]
+    public async Task TitlesOnHoverShrinksCellHeightAndUpdatesLive()
+    {
+        using var lib = new TestLibrary();
+        var config = new MemoryConfig();
+        var preferences = new BrowserPreferences(config);
+        var services = BrowserHarness.Services(lib.Service, preferences: preferences, config: config);
+        var withSubtitle = BrowserHarness.Options() with { Subtitle = _ => "sub" };
+
+        using var plain = new BrowserViewModel(services, lib.Context, BrowserHarness.Options());
+        using var subtitled = new BrowserViewModel(services, lib.Context, withSubtitle);
+        await Task.WhenAll(plain.Initialization, subtitled.Initialization);
+
+        var alwaysPlainHeight = plain.CellHeight;
+        var alwaysSubtitledHeight = subtitled.CellHeight;
+        Assert.False(plain.TitlesOnHover);
+        Assert.Equal(8 + plain.ThumbnailHeight + 26 + 8, alwaysPlainHeight);
+        Assert.Equal(8 + subtitled.ThumbnailHeight + 26 + 18 + 8, alwaysSubtitledHeight);
+
+        var changed = new List<string?>();
+        plain.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        preferences.TitlesOnHover = true;
+
+        Assert.Equal(BrowserPreferences.TitlesHover, config.Get(BrowserPreferences.TitlesKey, ""));
+        Assert.True(plain.TitlesOnHover);
+        Assert.True(subtitled.TitlesOnHover);
+        Assert.Equal(8 + plain.ThumbnailHeight + 8, plain.CellHeight);
+        Assert.Equal(8 + subtitled.ThumbnailHeight + 8, subtitled.CellHeight);
+        Assert.True(plain.CellHeight < alwaysPlainHeight);
+        Assert.True(subtitled.CellHeight < alwaysSubtitledHeight);
+        Assert.Equal(plain.CellHeight, plain.CellSize.Height);
+        Assert.Contains(nameof(BrowserViewModel.TitlesOnHover), changed);
+        Assert.Contains(nameof(BrowserViewModel.CellHeight), changed);
+        Assert.Contains(nameof(BrowserViewModel.CellSize), changed);
+
+        // Persisted setting is picked up by a fresh BrowserPreferences instance.
+        Assert.True(new BrowserPreferences(config).TitlesOnHover);
+
+        // Switching back restores the original height.
+        preferences.TitlesOnHover = false;
+        Assert.Equal(BrowserPreferences.TitlesAlways, config.Get(BrowserPreferences.TitlesKey, ""));
+        Assert.Equal(alwaysPlainHeight, plain.CellHeight);
+        Assert.Equal(alwaysSubtitledHeight, subtitled.CellHeight);
+
+        // Disposed browser unsubscribes and does not fire PropertyChanged.
+        changed.Clear();
+        plain.Dispose();
+        preferences.TitlesOnHover = true;
+        Assert.Empty(changed);
+    }
 }

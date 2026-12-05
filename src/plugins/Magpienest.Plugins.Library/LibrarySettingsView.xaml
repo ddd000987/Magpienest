@@ -56,5 +56,19 @@
         </ItemsControl>
       </StackPanel>
     </Border>
+
+    <TextBlock Text="{sdk:Loc Library.Settings.GalleryHeader}" Style="{DynamicResource BodyStrongTextBlockStyle}" Margin="0,12,0,8" />
+    <Border Style="{StaticResource Card}">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="{sdk:Loc Library.Settings.ItemNames}" VerticalAlignment="Center" Margin="0,0,16,0" />
+        <ComboBox Grid.Column="1" MinWidth="160" VerticalAlignment="Center"
+                  ItemsSource="{Binding TitleModes}" SelectedItem="{Binding TitleMode}" DisplayMemberPath="Label"
+                  ToolTip="{sdk:Loc Library.Settings.ItemNames}" />
+      </Grid>
+    </Border>
   </StackPanel>
 </UserControl>
