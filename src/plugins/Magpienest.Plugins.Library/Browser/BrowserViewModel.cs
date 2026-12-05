@@ -231,6 +231,12 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
     public System.Windows.GridLength ThumbnailRowHeight =>
         IsMasonry ? new System.Windows.GridLength(1, System.Windows.GridUnitType.Star) : new System.Windows.GridLength(ThumbnailHeight);
 
+    /// <summary>Pixels scrolled per mouse-wheel notch at 100 % speed.</summary>
+    public static double BaseWheelDelta => Math.Max(48.0, System.Windows.SystemParameters.WheelScrollLines * 16.0);
+
+    /// <summary>Pixels scrolled per mouse-wheel notch in the gallery.</summary>
+    public double WheelScrollDelta => BaseWheelDelta * _services.Preferences.WheelScrollPercent / 100.0;
+
     /// <summary>True when tile names are hidden below the thumbnail and shown on hover instead.</summary>
     public bool TitlesOnHover => _services.Preferences.TitlesOnHover;
 
@@ -688,6 +694,7 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(EffectiveThumbnailStretch));
         OnPropertyChanged(nameof(MasonryTitleHeight));
         OnPropertyChanged(nameof(ThumbnailRowHeight));
+        OnPropertyChanged(nameof(WheelScrollDelta));
 
         var hideUnreachable = _services.Preferences.HideUnreachable;
         if (hideUnreachable != _hideUnreachable)

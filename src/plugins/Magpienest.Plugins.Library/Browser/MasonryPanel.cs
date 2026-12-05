@@ -46,6 +46,12 @@ internal sealed class MasonryPanel : VirtualizingPanel, IScrollInfo
         typeof(MasonryPanel),
         new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.AffectsMeasure));
 
+    public static readonly DependencyProperty MouseWheelDeltaProperty = DependencyProperty.Register(
+        nameof(MouseWheelDelta),
+        typeof(double),
+        typeof(MasonryPanel),
+        new FrameworkPropertyMetadata(48.0));
+
     private readonly List<int> _visibleIndices = [];
     private readonly HashSet<int> _visibleSet = [];
 
@@ -95,6 +101,13 @@ internal sealed class MasonryPanel : VirtualizingPanel, IScrollInfo
         set => SetValue(LayoutVersionProperty, value);
     }
 
+    /// <summary>Pixels scrolled per mouse-wheel notch.</summary>
+    public double MouseWheelDelta
+    {
+        get => (double)GetValue(MouseWheelDeltaProperty);
+        set => SetValue(MouseWheelDeltaProperty, value);
+    }
+
     /// <summary>The most recently computed masonry layout.</summary>
     public MasonryLayoutResult CurrentLayout => _layout;
 
@@ -142,9 +155,9 @@ internal sealed class MasonryPanel : VirtualizingPanel, IScrollInfo
     {
     }
 
-    public void MouseWheelUp() => SetVerticalOffset(_offset.Y - WheelScrollDelta());
+    public void MouseWheelUp() => SetVerticalOffset(_offset.Y - MouseWheelDelta);
 
-    public void MouseWheelDown() => SetVerticalOffset(_offset.Y + WheelScrollDelta());
+    public void MouseWheelDown() => SetVerticalOffset(_offset.Y + MouseWheelDelta);
 
     public void MouseWheelLeft()
     {
@@ -544,7 +557,4 @@ internal sealed class MasonryPanel : VirtualizingPanel, IScrollInfo
 
         return null;
     }
-
-    private static double WheelScrollDelta() =>
-        Math.Max(48.0, SystemParameters.WheelScrollLines * LineScrollDelta);
 }

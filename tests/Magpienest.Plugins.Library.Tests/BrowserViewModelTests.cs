@@ -537,4 +537,68 @@ public sealed class BrowserViewModelTests
         Assert.False(vm.BuildQuery().ExcludeUnreachableSources);
         Assert.Single(vm.Items);
     }
+
+    [Fact]
+    public void WheelScrollPercentDefaultsClampsPersistsAndNotifies()
+    {
+        var config = new MemoryConfig();
+        var preferences = new BrowserPreferences(config);
+        Assert.Equal(100, preferences.WheelScrollPercent);
+
+        var changes = 0;
+        preferences.Changed += () => changes++;
+
+        preferences.WheelScrollPercent = 10;
+        Assert.Equal(25, preferences.WheelScrollPercent);
+        Assert.Equal(25, config.Get(BrowserPreferences.WheelScrollKey, 0));
+        Assert.Equal(1, changes);
+
+        // Setting another below-minimum value clamps to the same value and does not notify again.
+        preferences.WheelScrollPercent = 5;
+        Assert.Equal(25, preferences.WheelScrollPercent);
+        Assert.Equal(1, changes);
+
+        preferences.WheelScrollPercent = 1000;
+        Assert.Equal(400, preferences.WheelScrollPercent);
+        Assert.Equal(400, config.Get(BrowserPreferences.WheelScrollKey, 0));
+        Assert.Equal(2, changes);
+
+        preferences.WheelScrollPercent = 175;
+        Assert.Equal(175, preferences.WheelScrollPercent);
+        Assert.Equal(175, config.Get(BrowserPreferences.WheelScrollKey, 0));
+        Assert.Equal(3, changes);
+        Assert.Equal(175, new BrowserPreferences(config).WheelScrollPercent);
+
+        // Out-of-range values already stored in config are clamped on read.
+        config.Set(BrowserPreferences.WheelScrollKey, 10);
+        Assert.Equal(25, new BrowserPreferences(config).WheelScrollPercent);
+        config.Set(BrowserPreferences.WheelScrollKey, 1000);
+        Assert.Equal(400, new BrowserPreferences(config).WheelScrollPercent);
+    }
+
+    [Fact]
+    public async Task WheelScrollDeltaScalesAndUpdatesOnPreferenceChange()
+    {
+        using var lib = new TestLibrary();
+        var config = new MemoryConfig();
+        var preferences = new BrowserPreferences(config);
+        var services = BrowserHarness.Services(lib.Service, preferences: preferences, config: config);
+        using var vm = new BrowserViewModel(services, lib.Context, BrowserHarness.Options());
+        await vm.Initialization;
+
+        var baseDelta = BrowserViewModel.BaseWheelDelta;
+        Assert.Equal(baseDelta, vm.WheelScrollDelta, precision: 6);
+
+        var notified = new List<string?>();
+        vm.PropertyChanged += (_, e) => notified.Add(e.PropertyName);
+
+        preferences.WheelScrollPercent = 200;
+        Assert.Contains(nameof(BrowserViewModel.WheelScrollDelta), notified);
+        Assert.Equal(baseDelta * 2.0, vm.WheelScrollDelta, precision: 6);
+
+        notified.Clear();
+        preferences.WheelScrollPercent = 50;
+        Assert.Contains(nameof(BrowserViewModel.WheelScrollDelta), notified);
+        Assert.Equal(baseDelta * 0.5, vm.WheelScrollDelta, precision: 6);
+    }
 }

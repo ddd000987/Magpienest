@@ -133,6 +133,10 @@ internal sealed partial class LibrarySettingsViewModel : ObservableObject
         ScanOnStartup = ctx.Config.Get(StartupScan.ConfigKey, true);
         TitleMode = TitleModes.First(o => o.Value == preferences.TitlesOnHover);
         HideUnreachable = preferences.HideUnreachable;
+        WheelScrollPercent = Math.Clamp(
+            (int)Math.Round(preferences.WheelScrollPercent / 25.0) * 25,
+            Browser.BrowserPreferences.MinWheelScrollPercent,
+            Browser.BrowserPreferences.MaxWheelScrollPercent);
         foreach (var kind in library.Kinds)
         {
             Kinds.Add(new MissingKindRow(kind, this));
@@ -161,6 +165,12 @@ internal sealed partial class LibrarySettingsViewModel : ObservableObject
     public partial bool HideUnreachable { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WheelScrollLabel))]
+    public partial int WheelScrollPercent { get; set; }
+
+    public string WheelScrollLabel => $"{WheelScrollPercent} %";
+
+    [ObservableProperty]
     public partial string CacheSizeText { get; private set; } = "";
 
     public ObservableCollection<MissingKindRow> Kinds { get; } = [];
@@ -174,6 +184,8 @@ internal sealed partial class LibrarySettingsViewModel : ObservableObject
     partial void OnTitleModeChanged(Browser.LocalizedOption<bool> value) => _preferences.TitlesOnHover = value.Value;
 
     partial void OnHideUnreachableChanged(bool value) => _preferences.HideUnreachable = value;
+
+    partial void OnWheelScrollPercentChanged(int value) => _preferences.WheelScrollPercent = value;
 
     [RelayCommand]
     private async Task ClearCache()

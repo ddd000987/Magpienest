@@ -95,5 +95,26 @@
                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
       </StackPanel>
     </Border>
+    <Border Style="{StaticResource Card}">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+          <TextBlock Text="{sdk:Loc Library.Settings.WheelScroll}" />
+          <TextBlock Text="{sdk:Loc Library.Settings.WheelScrollHint}" Style="{DynamicResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                     Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+          <Slider Width="140" VerticalAlignment="Center"
+                  Minimum="25" Maximum="400" TickFrequency="25" IsSnapToTickEnabled="True"
+                  Value="{Binding WheelScrollPercent}"
+                  ToolTip="{sdk:Loc Library.Settings.WheelScroll}" />
+          <TextBlock Width="44" Margin="8,0,0,0" VerticalAlignment="Center" TextAlignment="Right"
+                     Text="{Binding WheelScrollLabel}" />
+        </StackPanel>
+      </Grid>
+    </Border>
   </StackPanel>
 </UserControl>

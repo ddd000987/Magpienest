@@ -103,7 +103,8 @@
 
     <ItemsPanelTemplate x:Key="GridItemsPanel">
       <wpftk:VirtualizingWrapPanel ItemSize="{Binding CellSize}" SpacingMode="Uniform" StretchItems="False"
-                                   Orientation="Horizontal" />
+                                   Orientation="Horizontal"
+                                   MouseWheelDelta="{Binding WheelScrollDelta}" />
     </ItemsPanelTemplate>
 
     <ItemsPanelTemplate x:Key="MasonryItemsPanel">
@@ -111,7 +112,8 @@
                           Gap="2"
                           TitleHeight="{Binding MasonryTitleHeight}"
                           ChromePadding="10"
-                          LayoutVersion="{Binding LayoutVersion}" />
+                          LayoutVersion="{Binding LayoutVersion}"
+                          MouseWheelDelta="{Binding WheelScrollDelta}" />
     </ItemsPanelTemplate>
 
     <DataTemplate x:Key="TileTemplate" DataType="{x:Type local:TileViewModel}">

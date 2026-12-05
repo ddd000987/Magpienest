@@ -58,6 +58,30 @@ public sealed class MasonryScrollTests
         }
     });
 
+    [Fact]
+    public void MouseWheelDownMovesByMouseWheelDelta() => RunOnSta(async () =>
+    {
+        var (lib, vm) = await CreateAsync(itemCount: 120);
+        using var _ = lib;
+        using var __ = vm;
+        var (window, list) = Show(vm);
+        try
+        {
+            await Idle();
+            var panel = FindChild<MasonryPanel>(list)!;
+            Assert.Equal(0.0, panel.VerticalOffset, precision: 3);
+
+            panel.MouseWheelDelta = 100.0;
+            panel.MouseWheelDown();
+            await Idle();
+            Assert.Equal(100.0, panel.VerticalOffset, precision: 3);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
     private static void CheckVisible(ListBox list, BrowserViewModel vm, List<string> failures, string label)
     {
         var panel = FindChild<MasonryPanel>(list)!;

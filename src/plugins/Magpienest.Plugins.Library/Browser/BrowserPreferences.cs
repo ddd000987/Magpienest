@@ -10,6 +10,10 @@ internal sealed class BrowserPreferences
 {
     public const string TitlesKey = "browser.titles";
     public const string HideUnreachableKey = "browser.hideUnreachable";
+    public const string WheelScrollKey = "browser.wheelScroll";
+    public const int MinWheelScrollPercent = 25;
+    public const int MaxWheelScrollPercent = 400;
+    public const int DefaultWheelScrollPercent = 100;
     public const string TitlesAlways = "always";
     public const string TitlesHover = "hover";
     public const string LayoutGrid = "grid";
@@ -23,12 +27,14 @@ internal sealed class BrowserPreferences
     private readonly HashSet<string> _masonryKinds = new(StringComparer.Ordinal);
     private bool _titlesOnHover;
     private bool _hideUnreachable;
+    private int _wheelScrollPercent;
 
     public BrowserPreferences(IPluginConfig config)
     {
         _config = config;
         _titlesOnHover = ReadTitlesOnHover(config);
         _hideUnreachable = ReadHideUnreachable(config);
+        _wheelScrollPercent = ReadWheelScrollPercent(config);
     }
 
     /// <summary>Raised when any browser preference changes.</summary>
@@ -67,6 +73,24 @@ internal sealed class BrowserPreferences
 
             _hideUnreachable = value;
             _config.Set(HideUnreachableKey, value);
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>Gallery mouse-wheel scroll speed as a percentage of the base step (25..400, default 100).</summary>
+    public int WheelScrollPercent
+    {
+        get => _wheelScrollPercent;
+        set
+        {
+            var clamped = Math.Clamp(value, MinWheelScrollPercent, MaxWheelScrollPercent);
+            if (_wheelScrollPercent == clamped)
+            {
+                return;
+            }
+
+            _wheelScrollPercent = clamped;
+            _config.Set(WheelScrollKey, clamped);
             Changed?.Invoke();
         }
     }
@@ -130,6 +154,21 @@ internal sealed class BrowserPreferences
         catch (Exception)
         {
             return true;
+        }
+    }
+
+    private static int ReadWheelScrollPercent(IPluginConfig config)
+    {
+        try
+        {
+            return Math.Clamp(
+                config.Get(WheelScrollKey, DefaultWheelScrollPercent),
+                MinWheelScrollPercent,
+                MaxWheelScrollPercent);
+        }
+        catch (Exception)
+        {
+            return DefaultWheelScrollPercent;
         }
     }
 
