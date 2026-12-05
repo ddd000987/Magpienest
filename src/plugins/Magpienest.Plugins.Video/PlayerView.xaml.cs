@@ -59,6 +59,7 @@ internal sealed partial class PlayerView : UserControl
     private bool _closed;
     private bool _pressed;          // left button down on the picture, not yet a click or a drag
     private Point _pressPoint;
+    private Point? _lastMouse;
 
     public PlayerView(PlayerSession session, VideoSettings settings, IShellService shell, IPlayerHost host)
     {
@@ -98,6 +99,7 @@ internal sealed partial class PlayerView : UserControl
         Root.MouseMove += Root_MouseMove;
         Root.MouseLeave += (_, _) =>
         {
+            _lastMouse = null;
             if (!_menuOpen && !_dragging && !_pressed)
             {
                 HideBars();
@@ -260,9 +262,14 @@ internal sealed partial class PlayerView : UserControl
         }
     }
 
+    /// <summary>Whether the overlay controls should stay visible when the hide timer elapses.</summary>
+    internal static bool ShouldKeepBars(bool playing, bool menuOpen, bool draggingSeek, bool pressed,
+                                        bool leftButtonDown, bool mouseOverPlayer) =>
+        menuOpen || draggingSeek || pressed || leftButtonDown || (!playing && mouseOverPlayer);
+
     /// <summary>
-    /// Hides the controls when the mouse is outside the window, or rests on the picture while playing.
-    /// They stay while a menu is open or the seek bar is dragged.
+    /// Hides the controls while playing or when the mouse is outside; keeps them during active interaction or while
+    /// paused with the mouse inside.
     /// </summary>
     private void TryHideBars()
     {
@@ -272,10 +279,10 @@ internal sealed partial class PlayerView : UserControl
             return;   // closing the menu restarts the timer
         }
 
-        if (_dragging || _pressed ||
-            (Root.IsMouseOver && (!Player.IsPlaying || CloseButton.IsMouseOver || BottomBar.IsMouseOver)))
+        var leftDown = Mouse.LeftButton == MouseButtonState.Pressed;
+        if (ShouldKeepBars(Player.IsPlaying, _menuOpen, _dragging, _pressed, leftDown, Root.IsMouseOver))
         {
-            if (Player.IsPlaying || _dragging || _pressed)
+            if (Player.IsPlaying || _dragging || _pressed || leftDown)
             {
                 RestartHideTimer();
             }
@@ -492,7 +499,12 @@ internal sealed partial class PlayerView : UserControl
 
     private void Root_MouseMove(object sender, MouseEventArgs e)
     {
-        ShowBars();
+        var screen = Root.PointToScreen(e.GetPosition(Root));
+        if (_lastMouse != screen)
+        {
+            _lastMouse = screen;
+            ShowBars();
+        }
 
         if (!_pressed || e.LeftButton != MouseButtonState.Pressed)
         {

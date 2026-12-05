@@ -275,6 +275,18 @@ public sealed class VideoTests
         Assert.False(new VideoSettings(config).Loop);
     }
 
+    [Theory]
+    [InlineData(true, false, false, false, false, true, false)]   // playing + mouse over bar/player hides
+    [InlineData(false, false, false, false, false, true, true)]   // paused + mouse over player keeps
+    [InlineData(false, false, false, false, false, false, false)] // paused + mouse outside hides
+    [InlineData(true, true, false, false, false, true, true)]     // menu open keeps
+    [InlineData(true, false, true, false, false, true, true)]     // seek dragging keeps
+    [InlineData(true, false, false, true, false, true, true)]     // pressed on picture keeps
+    [InlineData(true, false, false, false, true, true, true)]     // left button down (e.g. volume drag) keeps
+    public void AutoHideRuleKeepsBarsOnlyDuringInteractionOrWhenPausedInside(
+        bool playing, bool menuOpen, bool draggingSeek, bool pressed, bool leftButtonDown, bool mouseOverPlayer, bool expected) =>
+        Assert.Equal(expected, PlayerView.ShouldKeepBars(playing, menuOpen, draggingSeek, pressed, leftButtonDown, mouseOverPlayer));
+
     private static LibraryItem Item(long id) => new()
     {
         Id = id,
