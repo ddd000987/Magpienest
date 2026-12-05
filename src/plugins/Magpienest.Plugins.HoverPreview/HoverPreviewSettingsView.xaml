@@ -22,5 +22,28 @@
                   ToolTip="{sdk:Loc HoverPreview.Settings.Delay}" />
       </Grid>
     </Border>
+    <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+            CornerRadius="{DynamicResource ControlCornerRadius}" Padding="16,12" Margin="0,0,0,8">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+          <TextBlock Text="{sdk:Loc HoverPreview.Settings.Size}" />
+          <TextBlock Text="{sdk:Loc HoverPreview.Settings.SizeHint}" Style="{DynamicResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                     Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+          <Slider Width="140" VerticalAlignment="Center"
+                  Minimum="30" Maximum="100" TickFrequency="10" IsSnapToTickEnabled="True"
+                  Value="{Binding MaxSharePercent}"
+                  ToolTip="{sdk:Loc HoverPreview.Settings.Size}" />
+          <TextBlock Width="44" Margin="8,0,0,0" VerticalAlignment="Center" TextAlignment="Right"
+                     Text="{Binding MaxShareLabel}" />
+        </StackPanel>
+      </Grid>
+    </Border>
   </StackPanel>
 </UserControl>

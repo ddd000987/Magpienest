@@ -30,21 +30,25 @@ internal static class HoverLayout
     /// <param name="area">Size of the area the preview stays inside.</param>
     /// <param name="picture">The picture's size at 100 %.</param>
     /// <param name="chrome">Space the frame adds around the picture on both axes.</param>
-    public static Rect? Fit(Point cursor, Size area, Size picture, double chrome = 0)
+    /// <param name="maxShare">Maximum fraction of <paramref name="area"/>'s width and height the shown picture may use (0..1].</param>
+    public static Rect? Fit(Point cursor, Size area, Size picture, double chrome = 0, double maxShare = 1.0)
     {
-        if (picture.Width <= 0 || picture.Height <= 0 || area.Width <= 0 || area.Height <= 0)
+        if (picture.Width <= 0 || picture.Height <= 0 || area.Width <= 0 || area.Height <= 0 || maxShare <= 0)
         {
             return null;
         }
 
-        var fullWidth = area.Width - 2 * Margin - chrome;
-        var fullHeight = area.Height - 2 * Margin - chrome;
+        var share = Math.Min(1.0, maxShare);
+        var maxPicWidth = area.Width * share;
+        var maxPicHeight = area.Height * share;
+        var fullWidth = Math.Min(area.Width - 2 * Margin - chrome, maxPicWidth);
+        var fullHeight = Math.Min(area.Height - 2 * Margin - chrome, maxPicHeight);
         (Side Side, double Width, double Height)[] boxes =
         [
-            (Side.Right, area.Width - Margin - (cursor.X + Gap) - chrome, fullHeight),
-            (Side.Left, cursor.X - Gap - Margin - chrome, fullHeight),
-            (Side.Below, fullWidth, area.Height - Margin - (cursor.Y + Gap) - chrome),
-            (Side.Above, fullWidth, cursor.Y - Gap - Margin - chrome),
+            (Side.Right, Math.Min(area.Width - Margin - (cursor.X + Gap) - chrome, maxPicWidth), fullHeight),
+            (Side.Left, Math.Min(cursor.X - Gap - Margin - chrome, maxPicWidth), fullHeight),
+            (Side.Below, fullWidth, Math.Min(area.Height - Margin - (cursor.Y + Gap) - chrome, maxPicHeight)),
+            (Side.Above, fullWidth, Math.Min(cursor.Y - Gap - Margin - chrome, maxPicHeight)),
         ];
 
         Side? best = null;

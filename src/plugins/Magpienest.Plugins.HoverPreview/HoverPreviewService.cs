@@ -20,6 +20,15 @@ internal sealed class HoverPreviewService(IImagingService imaging, IPluginConfig
 
     public const int DefaultDelay = 400;
 
+    /// <summary>Config key: maximum share of the available area the preview may occupy (percent, 30..100).</summary>
+    public const string MaxShareKey = "maxShare";
+
+    public const int MinMaxShare = 30;
+
+    public const int MaxMaxShare = 100;
+
+    public const int DefaultMaxShare = 100;
+
     private HoverSession? _session;
 
     internal IImagingService Imaging => imaging;
@@ -28,6 +37,9 @@ internal sealed class HoverPreviewService(IImagingService imaging, IPluginConfig
 
     /// <summary>The configured delay, kept within 100 ms and 3 s.</summary>
     internal TimeSpan Delay => TimeSpan.FromMilliseconds(Math.Clamp(config.Get(DelayKey, DefaultDelay), 100, 3000));
+
+    /// <summary>The configured maximum share of the area, kept within 30 % and 100 %.</summary>
+    internal double MaxShare => Math.Clamp(config.Get(MaxShareKey, DefaultMaxShare), MinMaxShare, MaxMaxShare) / 100.0;
 
     /// <summary>The element being followed (for tests).</summary>
     internal FrameworkElement? Target => _session?.Target;
@@ -273,7 +285,7 @@ internal sealed class HoverSession
         }
 
         var picture = new Size(bitmap.PixelWidth / dpi.DpiScaleX, bitmap.PixelHeight / dpi.DpiScaleY);
-        var bounds = HoverLayout.Fit(_anchor, new Size(root.ActualWidth, root.ActualHeight), picture, Chrome);
+        var bounds = HoverLayout.Fit(_anchor, new Size(root.ActualWidth, root.ActualHeight), picture, Chrome, _owner.MaxShare);
         if (bounds is not { } rect)
         {
             if (_popup is not null)

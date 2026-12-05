@@ -63,6 +63,27 @@ public sealed class HoverLayoutTests
         Assert.Null(HoverLayout.Fit(new Point(30, 30), new Size(60, 60), new Size(500, 500)));
         Assert.Null(HoverLayout.Fit(new Point(30, 30), Area, new Size(0, 10)));
     }
+
+    [Fact]
+    public void MaxShareOfOneMatchesDefault()
+    {
+        var cursor = new Point(100, 400);
+        var picture = new Size(3000, 2000);
+        Assert.Equal(HoverLayout.Fit(cursor, Area, picture, chrome: 2), HoverLayout.Fit(cursor, Area, picture, chrome: 2, maxShare: 1.0));
+    }
+
+    [Fact]
+    public void MaxShareLimitsShownDimensionsToThatFractionOfTheArea()
+    {
+        const double chrome = 2;
+        var wide = HoverLayout.Fit(new Point(100, 400), Area, new Size(3000, 2000), chrome, maxShare: 0.5)!.Value;
+        Assert.True(wide.Width - chrome <= Area.Width * 0.5);
+        Assert.True(wide.Height - chrome <= Area.Height * 0.5);
+
+        var tall = HoverLayout.Fit(new Point(100, 400), Area, new Size(2000, 4000), chrome, maxShare: 0.5)!.Value;
+        Assert.True(tall.Width - chrome <= Area.Width * 0.5);
+        Assert.True(tall.Height - chrome <= Area.Height * 0.5);
+    }
 }
 
 public sealed class HoverPreviewServiceTests
@@ -97,6 +118,20 @@ public sealed class HoverPreviewServiceTests
         Assert.Equal(TimeSpan.FromMilliseconds(100), service.Delay);
         config.Set(HoverPreviewService.DelayKey, 60_000);
         Assert.Equal(TimeSpan.FromSeconds(3), service.Delay);
+    }
+
+    [Fact]
+    public void AMaxShareOutsideTheRangeIsClamped()
+    {
+        var config = new MemoryConfig();
+        var service = new HoverPreviewService(new FakeImaging(), config, new NullLog());
+        Assert.Equal(1.0, service.MaxShare);
+        config.Set(HoverPreviewService.MaxShareKey, 5);
+        Assert.Equal(0.3, service.MaxShare);
+        config.Set(HoverPreviewService.MaxShareKey, 200);
+        Assert.Equal(1.0, service.MaxShare);
+        config.Set(HoverPreviewService.MaxShareKey, 60);
+        Assert.Equal(0.6, service.MaxShare);
     }
 
     [Fact]

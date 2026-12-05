@@ -45,6 +45,11 @@ internal sealed partial class HoverPreviewSettingsViewModel : ObservableObject
         _config = config;
         var stored = config.Get(HoverPreviewService.DelayKey, HoverPreviewService.DefaultDelay);
         Delay = Delays.MinBy(d => Math.Abs(d.Milliseconds - stored))!;
+        var storedShare = Math.Clamp(
+            config.Get(HoverPreviewService.MaxShareKey, HoverPreviewService.DefaultMaxShare),
+            HoverPreviewService.MinMaxShare,
+            HoverPreviewService.MaxMaxShare);
+        MaxSharePercent = (int)Math.Round(storedShare / 10.0) * 10;
     }
 
     public IReadOnlyList<DelayChoice> Delays { get; } =
@@ -58,7 +63,15 @@ internal sealed partial class HoverPreviewSettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial DelayChoice Delay { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MaxShareLabel))]
+    public partial int MaxSharePercent { get; set; }
+
+    public string MaxShareLabel => $"{MaxSharePercent} %";
+
     partial void OnDelayChanged(DelayChoice value) => _config.Set(HoverPreviewService.DelayKey, value.Milliseconds);
+
+    partial void OnMaxSharePercentChanged(int value) => _config.Set(HoverPreviewService.MaxShareKey, value);
 }
 
 /// <summary>View of the "hoverpreview" settings section.</summary>
