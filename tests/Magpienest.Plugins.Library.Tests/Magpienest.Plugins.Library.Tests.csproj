@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\plugins\Magpienest.Plugins.Library\Magpienest.Plugins.Library.csproj" />
+    <ProjectReference Include="..\..\src\plugins\Magpienest.Plugins.Illustration\Magpienest.Plugins.Illustration.csproj" />
     <ProjectReference Include="..\..\src\Magpienest.Sdk\Magpienest.Sdk.csproj" />
   </ItemGroup>
 

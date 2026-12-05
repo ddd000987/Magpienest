@@ -424,6 +424,8 @@ public sealed record BrowserOptions
     /// While it is set, tiles show no title tooltip.
     /// </summary>
     public Action<FrameworkElement, LibraryItem>? TileHovered { get; init; }
+    /// <summary>Width / height of an item's picture when known (null = unknown). Non-null → the browser offers the masonry layout for this kind; unknown items are laid out as squares until their size is known.</summary>
+    public Func<LibraryItem, double?>? ItemAspectRatio { get; init; }
 }
 
 /// <summary>An open request from the browser.</summary>

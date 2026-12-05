@@ -42,6 +42,18 @@ public sealed class IllustrationPlugin : Plugin
         });
         ctx.Get<IThumbnailService>().RegisterProvider(ctx, Kind, new IllustrationThumbnails(imaging));
 
+        // Fill missing or stale pixel dimensions in the background after activation and library changes.
+        var filler = new IllustrationSizeFiller(library, imaging, ctx.Log, ctx.Deactivating);
+        ctx.Track(filler);
+        ctx.On<LibraryChanged>(e =>
+        {
+            if (e.Kind == Kind && e.Type is LibraryChangeType.Added or LibraryChangeType.Updated or LibraryChangeType.Reset)
+            {
+                filler.Trigger();
+            }
+        });
+        filler.Trigger();
+
         shell.AddPage(ctx, new PageDescriptor
         {
             Id = Kind,
@@ -58,6 +70,7 @@ public sealed class IllustrationPlugin : Plugin
                 DefaultSort = ItemSort.Title,
                 Commands = windows is null ? [] : [WindowCommand(windows, shell, ctx.Log)],
                 TileHovered = hover is null ? null : (tile, item) => Preview(hover, tile, item),
+                ItemAspectRatio = IllustrationExtra.AspectRatioOf,
             }),
         });
     }
