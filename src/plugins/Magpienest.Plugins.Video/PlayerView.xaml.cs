@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -116,6 +117,7 @@ internal sealed partial class PlayerView : UserControl
         UpdateItem();
         UpdateState();
         UpdateVolume();
+        UpdateLoop();
     }
 
     /// <summary>The user asked to close the player.</summary>
@@ -174,6 +176,7 @@ internal sealed partial class PlayerView : UserControl
     {
         VolumeSlider.Visibility = width < 620 ? Visibility.Collapsed : Visibility.Visible;
         var extras = width < 500 ? Visibility.Collapsed : Visibility.Visible;
+        LoopButton.Visibility = extras;
         SpeedButton.Visibility = extras;
         // Only offered when there is a choice; most videos have one audio track.
         AudioButton.Visibility = Player.AudioTracks.Count > 1 ? extras : Visibility.Collapsed;
@@ -220,6 +223,22 @@ internal sealed partial class PlayerView : UserControl
         var muted = Player.IsMuted || Player.Volume == 0;
         MuteGlyph.Text = muted ? "" : "";
         MuteButton.ToolTip = Loc.Get(Player.IsMuted ? "Video.Player.Unmute" : "Video.Player.Mute");
+    }
+
+    private void UpdateLoop()
+    {
+        var loop = _session.Loop;
+        var label = Loc.Get(loop ? "Video.Player.LoopOn" : "Video.Player.LoopOff");
+        LoopButton.ToolTip = label;
+        AutomationProperties.SetName(LoopButton, label);
+        if (loop)
+        {
+            LoopGlyph.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
+        }
+        else
+        {
+            LoopGlyph.ClearValue(TextBlock.ForegroundProperty);
+        }
     }
 
     // ---- auto-hide -----------------------------------------------------------------------------
@@ -344,6 +363,12 @@ internal sealed partial class PlayerView : UserControl
         ShowVolumeBadge();
     }
 
+    private void ToggleLoop()
+    {
+        _session.Loop = !_session.Loop;
+        UpdateLoop();
+    }
+
     private void SetRate(double rate)
     {
         Player.Rate = rate;
@@ -395,6 +420,9 @@ internal sealed partial class PlayerView : UserControl
                 break;
             case Key.M:
                 ToggleMute();
+                break;
+            case Key.L:
+                ToggleLoop();
                 break;
             case Key.F:
             case Key.F11:
@@ -465,6 +493,7 @@ internal sealed partial class PlayerView : UserControl
     private void Root_MouseMove(object sender, MouseEventArgs e)
     {
         ShowBars();
+
         if (!_pressed || e.LeftButton != MouseButtonState.Pressed)
         {
             return;
@@ -539,6 +568,8 @@ internal sealed partial class PlayerView : UserControl
     private void Next_Click(object sender, RoutedEventArgs e) => _session.Next();
 
     private void Mute_Click(object sender, RoutedEventArgs e) => ToggleMute();
+
+    private void Loop_Click(object sender, RoutedEventArgs e) => ToggleLoop();
 
     private void FullScreen_Click(object sender, RoutedEventArgs e) => ToggleFullScreen();
 

@@ -236,6 +236,45 @@ public sealed class VideoTests
         Assert.Contains(videos.Commands, c => c.CanExecute!([item]));
     }
 
+    [Fact]
+    public void SessionLoopsCurrentVideoInsteadOfAdvancingOrEnding()
+    {
+        var library = new FakeLibrary();
+        var settings = new VideoSettings(new MemoryConfig()) { ContinueWithNext = true, Loop = true };
+        var player = new FakePlayer();
+        var playlist = new[] { Item(1), Item(2) };
+        var session = new PlayerSession(player, playlist, 0, library, settings, new FakeShell(), new NullLog());
+        var ended = false;
+        session.Ended += (_, _) => ended = true;
+
+        session.Start(fromStart: false);
+        player.Duration = TimeSpan.FromSeconds(100);
+        player.Position = TimeSpan.FromSeconds(100);
+        player.RaiseEnd();
+
+        Assert.Equal(0, session.Index);
+        Assert.Equal(TimeSpan.Zero, player.Position);
+        Assert.Equal(1, player.PlayCalls);
+        Assert.True(player.IsPlaying);
+        Assert.False(ended);
+
+        session.Dispose();
+    }
+
+    [Fact]
+    public void LoopSettingDefaultsToFalseAndPersistsInConfig()
+    {
+        var config = new MemoryConfig();
+        var settings = new VideoSettings(config);
+        Assert.False(settings.Loop);
+
+        settings.Loop = true;
+        Assert.True(new VideoSettings(config).Loop);
+
+        settings.Loop = false;
+        Assert.False(new VideoSettings(config).Loop);
+    }
+
     private static LibraryItem Item(long id) => new()
     {
         Id = id,
@@ -280,6 +319,8 @@ public sealed class VideoTests
 
         public bool Disposed { get; private set; }
 
+        public int PlayCalls { get; private set; }
+
         public event EventHandler? StateChanged { add { } remove { } }
 
         public event EventHandler? PositionChanged { add { } remove { } }
@@ -319,7 +360,11 @@ public sealed class VideoTests
             Duration = TimeSpan.Zero;
         }
 
-        public void Play() => IsPlaying = true;
+        public void Play()
+        {
+            PlayCalls++;
+            IsPlaying = true;
+        }
 
         public void Pause() => IsPlaying = false;
 

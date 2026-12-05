@@ -64,6 +64,13 @@ internal sealed class PlayerSession : IDisposable
 
     public bool HasNext => Index < _playlist.Count - 1;
 
+    /// <summary>Whether the current video repeats from the start when it reaches the end.</summary>
+    public bool Loop
+    {
+        get => _settings.Loop;
+        set => _settings.Loop = value;
+    }
+
     /// <summary>Saves (when playing) — called by the view's timer every <see cref="SaveInterval"/>.</summary>
     public void Tick()
     {
@@ -199,6 +206,13 @@ internal sealed class PlayerSession : IDisposable
         _watching.Stop();
         Save(ended: true);
         _ended = true;
+        if (_settings.Loop)
+        {
+            Player.Position = TimeSpan.Zero;
+            Player.Play();
+            return;
+        }
+
         if (_settings.ContinueWithNext && HasNext)
         {
             Next();

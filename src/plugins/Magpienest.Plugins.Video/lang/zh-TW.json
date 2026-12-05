@@ -17,6 +17,8 @@
   "Video.Player.Mute": "靜音（M）",
   "Video.Player.Unmute": "取消靜音（M）",
   "Video.Player.Volume": "音量（上下鍵或滑鼠滾輪）",
+  "Video.Player.LoopOn": "循環播放：開（L）",
+  "Video.Player.LoopOff": "循環播放：關（L）",
   "Video.Player.Speed": "播放速度（[ 和 ]）",
   "Video.Player.SpeedValue": "{0}×",
   "Video.Player.Audio": "音軌",

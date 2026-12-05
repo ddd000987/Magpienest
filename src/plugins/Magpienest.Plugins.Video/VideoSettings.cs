@@ -9,6 +9,7 @@ internal sealed class VideoSettings(IPluginConfig config)
 {
     internal const string ExtensionsKey = "extensions";
     internal const string ContinueNextKey = "continueNext";
+    internal const string LoopKey = "loop";
     internal const string VolumeKey = "volume";
     internal const string MutedKey = "muted";
     internal const string RateKey = "rate";
@@ -47,6 +48,13 @@ internal sealed class VideoSettings(IPluginConfig config)
     {
         get => config.Get(ContinueNextKey, false);
         set => config.Set(ContinueNextKey, value);
+    }
+
+    /// <summary>Whether the current video repeats from the start when it reaches the end.</summary>
+    public bool Loop
+    {
+        get => config.Get(LoopKey, false);
+        set => config.Set(LoopKey, value);
     }
 
     /// <summary>

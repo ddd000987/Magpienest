@@ -17,6 +17,8 @@
   "Video.Player.Mute": "Mute (M)",
   "Video.Player.Unmute": "Unmute (M)",
   "Video.Player.Volume": "Volume (Up/Down or mouse wheel)",
+  "Video.Player.LoopOn": "Loop: on (L)",
+  "Video.Player.LoopOff": "Loop: off (L)",
   "Video.Player.Speed": "Playback speed ([ and ])",
   "Video.Player.SpeedValue": "{0}×",
   "Video.Player.Audio": "Audio track",

@@ -96,8 +96,11 @@
             </Button>
           </StackPanel>
 
-          <!-- Right: speed, tracks, full screen. -->
+          <!-- Right: loop, speed, tracks, full screen. -->
           <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="LoopButton" Style="{StaticResource BarButton}" Click="Loop_Click">
+              <TextBlock x:Name="LoopGlyph" Text="&#xE8ED;" Style="{StaticResource Glyph}" />
+            </Button>
             <Button x:Name="SpeedButton" Style="{StaticResource BarButton}" Click="Speed_Click" Width="Auto" MinWidth="40"
                     Padding="8,0" ToolTip="{sdk:Loc Video.Player.Speed}">
               <TextBlock x:Name="SpeedText" VerticalAlignment="Center" />
