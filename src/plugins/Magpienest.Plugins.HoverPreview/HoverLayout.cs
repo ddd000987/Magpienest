@@ -2,7 +2,7 @@ using System.Windows;
 
 namespace Magpienest.Plugins.HoverPreview;
 
-/// <summary>Where the preview goes: beside the cursor, never under it, as large as fits without enlarging the picture.</summary>
+/// <summary>Where the preview goes: beside the cursor, never under it, as large as fits up to the configured size limit.</summary>
 internal static class HoverLayout
 {
     /// <summary>Distance from the area's edges (DIP).</summary>
@@ -30,7 +30,11 @@ internal static class HoverLayout
     /// <param name="area">Size of the area the preview stays inside.</param>
     /// <param name="picture">The picture's size at 100 %.</param>
     /// <param name="chrome">Space the frame adds around the picture on both axes.</param>
-    /// <param name="maxShare">Maximum fraction of <paramref name="area"/>'s width and height the shown picture may use (0..1].</param>
+    /// <param name="maxShare">
+    /// Size limit as a fraction (0..2]: values up to 1 limit the shown picture to that share of
+    /// <paramref name="area"/>'s width and height without enlarging it; values above 1 allow enlarging the picture
+    /// up to <paramref name="maxShare"/>× its own size while still fitting within the available space at 100 %.
+    /// </param>
     public static Rect? Fit(Point cursor, Size area, Size picture, double chrome = 0, double maxShare = 1.0)
     {
         if (picture.Width <= 0 || picture.Height <= 0 || area.Width <= 0 || area.Height <= 0 || maxShare <= 0)
@@ -39,6 +43,7 @@ internal static class HoverLayout
         }
 
         var share = Math.Min(1.0, maxShare);
+        var maxScale = Math.Max(1.0, maxShare);
         var maxPicWidth = area.Width * share;
         var maxPicHeight = area.Height * share;
         var fullWidth = Math.Min(area.Width - 2 * Margin - chrome, maxPicWidth);
@@ -60,7 +65,7 @@ internal static class HoverLayout
                 continue;
             }
 
-            var scale = Math.Min(1, Math.Min(width / picture.Width, height / picture.Height));
+            var scale = Math.Min(maxScale, Math.Min(width / picture.Width, height / picture.Height));
             if (scale > bestScale)
             {
                 bestScale = scale;

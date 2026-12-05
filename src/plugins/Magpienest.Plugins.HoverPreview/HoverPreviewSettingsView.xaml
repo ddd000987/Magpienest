@@ -37,7 +37,7 @@
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
           <Slider Width="140" VerticalAlignment="Center"
-                  Minimum="30" Maximum="100" TickFrequency="10" IsSnapToTickEnabled="True"
+                  Minimum="30" Maximum="200" TickFrequency="10" IsSnapToTickEnabled="True"
                   Value="{Binding MaxSharePercent}"
                   ToolTip="{sdk:Loc HoverPreview.Settings.Size}" />
           <TextBlock Width="44" Margin="8,0,0,0" VerticalAlignment="Center" TextAlignment="Right"

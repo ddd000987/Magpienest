@@ -84,6 +84,24 @@ public sealed class HoverLayoutTests
         Assert.True(tall.Width - chrome <= Area.Width * 0.5);
         Assert.True(tall.Height - chrome <= Area.Height * 0.5);
     }
+
+    [Fact]
+    public void MaxShareAboveOneEnlargesSmallPicturesUpToThatFactor()
+    {
+        var rect = HoverLayout.Fit(new Point(100, 500), new Size(2000, 1000), new Size(200, 100), maxShare: 2.0)!.Value;
+        Assert.Equal(400, rect.Width);
+        Assert.Equal(200, rect.Height);
+    }
+
+    [Fact]
+    public void MaxShareAboveOneMatchesOneForLargePictures()
+    {
+        var cursor = new Point(100, 400);
+        var picture = new Size(3000, 3000);
+        Assert.Equal(
+            HoverLayout.Fit(cursor, Area, picture, chrome: 2, maxShare: 1.0),
+            HoverLayout.Fit(cursor, Area, picture, chrome: 2, maxShare: 2.0));
+    }
 }
 
 public sealed class HoverPreviewServiceTests
@@ -128,8 +146,8 @@ public sealed class HoverPreviewServiceTests
         Assert.Equal(1.0, service.MaxShare);
         config.Set(HoverPreviewService.MaxShareKey, 5);
         Assert.Equal(0.3, service.MaxShare);
-        config.Set(HoverPreviewService.MaxShareKey, 200);
-        Assert.Equal(1.0, service.MaxShare);
+        config.Set(HoverPreviewService.MaxShareKey, 250);
+        Assert.Equal(2.0, service.MaxShare);
         config.Set(HoverPreviewService.MaxShareKey, 60);
         Assert.Equal(0.6, service.MaxShare);
     }
