@@ -590,6 +590,8 @@ public sealed class LibraryApiTests : IAsyncLifetime
 
         public Task SetFolderLabelsAsync(string kind, string path, int rating, IReadOnlyCollection<string> tags) => throw new NotSupportedException();
 
+        public Task SetFolderCoverAsync(string kind, string folderPath, string? coverPath) => throw new NotSupportedException();
+
         public void RegisterKind(IPluginContext owner, ItemKindDescriptor kind) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<LibrarySource>> GetSourcesAsync(string kind) => throw new NotSupportedException();

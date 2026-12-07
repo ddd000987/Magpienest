@@ -8,16 +8,26 @@ namespace Magpienest.Plugins.Library.Browser;
 /// <summary>Item actions, scanning and folder management.</summary>
 internal sealed partial class BrowserViewModel
 {
-    private IReadOnlyList<LibraryItem> SelectedItems => [.. SelectedTiles.Select(t => t.Item)];
+    private IReadOnlyList<LibraryItem> SelectedItems => [.. SelectedTiles.Where(t => !t.IsFolder).Select(t => t.Item)];
 
-    /// <summary>Double-click / Enter on a tile.</summary>
+    /// <summary>Double-click / Enter on a tile (enters folder cards; opens picture tiles with only direct picture tiles in VisibleItems).</summary>
     public async Task OpenAsync(TileViewModel tile)
     {
-        var items = Items;
-        var index = -1;
-        for (var i = 0; i < items.Count; i++)
+        if (tile.IsFolder)
         {
-            if (ReferenceEquals(items[i], tile))
+            if (tile.FolderPath is { } folderPath)
+            {
+                EnterFolder(folderPath);
+            }
+
+            return;
+        }
+
+        var pictureTiles = Items.Where(t => !t.IsFolder).ToList();
+        var index = -1;
+        for (var i = 0; i < pictureTiles.Count; i++)
+        {
+            if (ReferenceEquals(pictureTiles[i], tile))
             {
                 index = i;
                 break;
@@ -31,7 +41,7 @@ internal sealed partial class BrowserViewModel
 
         try
         {
-            await Options.OpenItem(new BrowserOpenRequest(tile.Item, [.. items.Select(t => t.Item)], index));
+            await Options.OpenItem(new BrowserOpenRequest(tile.Item, [.. pictureTiles.Select(t => t.Item)], index));
         }
         catch (Exception ex)
         {
@@ -62,7 +72,71 @@ internal sealed partial class BrowserViewModel
         })];
     }
 
-    public bool SelectionIsAllFavorite => SelectedTiles.Count > 0 && SelectedTiles.All(t => t.IsFavorite);
+    public bool SelectionIsAllFavorite
+    {
+        get
+        {
+            var items = SelectedItems;
+            return items.Count > 0 && items.All(i => i.IsFavorite);
+        }
+    }
+
+    /// <summary>
+    /// Folders from <paramref name="item"/>'s own directory up to (and including) its source folder, nearest first,
+    /// with a flag indicating whether <paramref name="item"/> is already that folder's custom cover.
+    /// </summary>
+    public IReadOnlyList<(string Name, string Path, bool IsCurrentCover)> GetCoverTargetFolders(LibraryItem item)
+    {
+        var source = _sources.FirstOrDefault(s => LibraryRules.IsSameOrInside(item.Directory, s.Path));
+        if (source is null)
+        {
+            return [];
+        }
+
+        var coversByPath = _folderLabels.ToDictionary(f => f.Path, f => f.CoverPath, StringComparer.OrdinalIgnoreCase);
+        var result = new List<(string Name, string Path, bool IsCurrentCover)>();
+        for (var current = item.Directory;
+             !string.IsNullOrEmpty(current) && LibraryRules.IsSameOrInside(current, source.Path);
+             current = Path.GetDirectoryName(current))
+        {
+            var name = Path.GetFileName(current.TrimEnd(Path.DirectorySeparatorChar));
+            var isCurrent = coversByPath.TryGetValue(current, out var existingCover)
+                            && string.Equals(existingCover, item.Path, StringComparison.OrdinalIgnoreCase);
+            result.Add((string.IsNullOrEmpty(name) ? current : name, current, isCurrent));
+            if (string.Equals(current, source.Path, StringComparison.OrdinalIgnoreCase))
+            {
+                break;
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Sets or clears (null = automatic) the custom cover of a folder.</summary>
+    public Task SetFolderCoverAsync(string folderPath, string? coverPath) =>
+        TryAsync(() => _services.Library.SetFolderCoverAsync(Kind, folderPath, coverPath));
+
+    /// <summary>Opens a folder in File Explorer.</summary>
+    public void OpenFolderInExplorer(string folderPath) => ExplorerLauncher.Show(folderPath, _services.Log);
+
+    /// <summary>Opens the folder labels dialog for a folder identified by its path (used by folder cards).</summary>
+    public Task EditFolderLabelsByPathAsync(string folderPath)
+    {
+        var node = FolderRoots.FirstOrDefault()?.SelfAndDescendants()
+            .FirstOrDefault(n => string.Equals(n.Path, folderPath, StringComparison.OrdinalIgnoreCase));
+        if (node is null)
+        {
+            var label = _folderLabels.FirstOrDefault(f => string.Equals(f.Path, folderPath, StringComparison.OrdinalIgnoreCase));
+            var name = Path.GetFileName(folderPath.TrimEnd(Path.DirectorySeparatorChar));
+            node = new FolderNode(string.IsNullOrEmpty(name) ? folderPath : name, folderPath, null);
+            if (label is not null)
+            {
+                node.SetLabels(label.Rating, label.Tags);
+            }
+        }
+
+        return EditFolderLabels(node);
+    }
 
     [RelayCommand]
     private void ToggleDetails() => IsDetailsVisible = !IsDetailsVisible;
@@ -94,7 +168,7 @@ internal sealed partial class BrowserViewModel
     {
         if (SelectedTiles.FirstOrDefault() is { } tile)
         {
-            ExplorerLauncher.Show(tile.Item.Path, _services.Log);
+            ExplorerLauncher.Show(tile.IsFolder ? tile.FolderPath! : tile.Item.Path, _services.Log);
         }
     }
 
@@ -222,7 +296,7 @@ internal sealed partial class BrowserViewModel
     [RelayCommand]
     private async Task RemoveSelected()
     {
-        var ids = SelectedTiles.Select(t => t.Id).ToList();
+        var ids = SelectedTiles.Where(t => !t.IsFolder).Select(t => t.Id).ToList();
         if (ids.Count == 0)
         {
             return;

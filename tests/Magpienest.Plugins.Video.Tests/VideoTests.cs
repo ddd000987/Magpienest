@@ -433,6 +433,8 @@ public sealed class VideoTests
         public Task<IReadOnlyList<FolderLabels>> GetFolderLabelsAsync(string kind) => throw new NotSupportedException();
 
         public Task SetFolderLabelsAsync(string kind, string path, int rating, IReadOnlyCollection<string> tags) => throw new NotSupportedException();
+
+        public Task SetFolderCoverAsync(string kind, string folderPath, string? coverPath) => throw new NotSupportedException();
     }
 
     private sealed class FakeShell : IShellService

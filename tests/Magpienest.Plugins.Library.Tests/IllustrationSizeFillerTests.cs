@@ -169,6 +169,7 @@ public sealed class IllustrationSizeFillerTests
         public Task<IReadOnlyList<string>> GetDirectoriesAsync(string kind) => Task.FromResult<IReadOnlyList<string>>([]);
         public Task<IReadOnlyList<FolderLabels>> GetFolderLabelsAsync(string kind) => Task.FromResult<IReadOnlyList<FolderLabels>>([]);
         public Task SetFolderLabelsAsync(string kind, string path, int rating, IReadOnlyCollection<string> tags) => throw new NotSupportedException();
+        public Task SetFolderCoverAsync(string kind, string folderPath, string? coverPath) => throw new NotSupportedException();
     }
 
     private sealed class StubImaging(Func<string, ImageInfo?> read) : IImagingService

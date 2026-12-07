@@ -77,6 +77,9 @@ internal sealed partial class FolderNode : ObservableObject
 
     public List<FolderNode> Children { get; } = [];
 
+    /// <summary>Parent node in the tree; null for the "All" root.</summary>
+    public FolderNode? Parent { get; internal set; }
+
     [ObservableProperty]
     public partial bool IsExpanded { get; set; }
 
@@ -128,6 +131,7 @@ internal static class FolderTreeBuilder
             var node = new FolderNode(DisplayName(source.Path), source.Path, source.Id)
             {
                 IsExpanded = expansion?.GetValueOrDefault(source.Path, true) ?? true,
+                Parent = root,
             };
             root.Children.Add(node);
             byPath[source.Path] = node;
@@ -150,7 +154,11 @@ internal static class FolderTreeBuilder
                 current = System.IO.Path.Combine(current, segment);
                 if (!byPath.TryGetValue(current, out var child))
                 {
-                    child = new FolderNode(segment, current, null) { IsExpanded = expansion?.GetValueOrDefault(current, false) ?? false };
+                    child = new FolderNode(segment, current, null)
+                    {
+                        IsExpanded = expansion?.GetValueOrDefault(current, false) ?? false,
+                        Parent = parent,
+                    };
                     byPath[current] = child;
                     parent.Children.Add(child);
                 }

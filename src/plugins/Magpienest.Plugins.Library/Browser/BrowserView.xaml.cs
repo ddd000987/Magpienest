@@ -40,7 +40,7 @@ internal sealed partial class BrowserView : UserControl
         var scroll = Scroll;
         var old = Tiles.ItemsSource as IReadOnlyList<TileViewModel>;
         var perRow = 1;
-        long? anchorId = null;
+        string? anchorKey = null;
         double anchorDelta = 0, oldOffset = 0;
         var rowHeight = Math.Max(1, _vm.CellHeight);
         var masonryMode = _vm.IsMasonry;
@@ -51,7 +51,7 @@ internal sealed partial class BrowserView : UserControl
             {
                 if (masonry.GetScrollAnchor(old) is { } anchor)
                 {
-                    anchorId = anchor.Id;
+                    anchorKey = anchor.Key;
                     anchorDelta = anchor.Delta;
                 }
             }
@@ -59,7 +59,7 @@ internal sealed partial class BrowserView : UserControl
             {
                 perRow = Math.Max(1, (int)(scroll.ViewportWidth / Math.Max(1, _vm.CellWidth)));
                 var topRow = (int)(oldOffset / rowHeight);
-                anchorId = old[Math.Min(topRow * perRow, old.Count - 1)].Id;
+                anchorKey = old[Math.Min(topRow * perRow, old.Count - 1)].ScrollKey;
                 anchorDelta = oldOffset - (topRow * rowHeight);
             }
         }
@@ -86,7 +86,7 @@ internal sealed partial class BrowserView : UserControl
             return;
         }
 
-        if (anchorId is not { } id)
+        if (anchorKey is not { } key)
         {
             return;
         }
@@ -94,7 +94,7 @@ internal sealed partial class BrowserView : UserControl
         var matchIndex = -1;
         for (var i = 0; i < e.Items.Count; i++)
         {
-            if (e.Items[i].Id == id)
+            if (string.Equals(e.Items[i].ScrollKey, key, StringComparison.OrdinalIgnoreCase))
             {
                 matchIndex = i;
                 break;
@@ -133,6 +133,25 @@ internal sealed partial class BrowserView : UserControl
             SearchBox.SelectAll();
             e.Handled = true;
         }
+        else if (_vm.IsFolderView && e.Key == Key.System && e.SystemKey == Key.Up && Keyboard.Modifiers == ModifierKeys.Alt)
+        {
+            if (_vm.CanGoUp)
+            {
+                _vm.NavigateUpCommand.Execute(null);
+            }
+
+            e.Handled = true;
+        }
+        else if (_vm.IsFolderView && e.Key == Key.Back && Keyboard.Modifiers == ModifierKeys.None
+                 && Keyboard.FocusedElement is not System.Windows.Controls.Primitives.TextBoxBase)
+        {
+            if (_vm.CanGoUp)
+            {
+                _vm.NavigateUpCommand.Execute(null);
+            }
+
+            e.Handled = true;
+        }
     }
 
     private void SearchBox_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -150,7 +169,7 @@ internal sealed partial class BrowserView : UserControl
             _ = _vm.OpenAsync(tile);
             e.Handled = true;
         }
-        else if (e.Key == Key.Delete && Keyboard.Modifiers == ModifierKeys.None && _vm.SelectedTiles.Count > 0)
+        else if (e.Key == Key.Delete && Keyboard.Modifiers == ModifierKeys.None && _vm.SelectedTiles.Any(t => !t.IsFolder))
         {
             _vm.RemoveSelectedCommand.Execute(null);
             e.Handled = true;
@@ -300,7 +319,7 @@ internal sealed partial class BrowserView : UserControl
 
     private void Tile_MouseEnter(object sender, MouseEventArgs e)
     {
-        if (_vm.Options.TileHovered is { } hovered && sender is FrameworkElement { DataContext: TileViewModel tile } element)
+        if (_vm.Options.TileHovered is { } hovered && sender is FrameworkElement { DataContext: TileViewModel { IsFolder: false } tile } element)
         {
             hovered(element, tile.Item);
         }
@@ -394,20 +413,56 @@ internal sealed partial class BrowserView : UserControl
 
     private void Tiles_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
-        if (_vm.SelectedTiles.Count == 0)
+        var clicked = FindTileAtSource(e.OriginalSource as DependencyObject) ?? CurrentTile();
+        if (clicked is { IsFolder: true, FolderPath: { } folderPath })
+        {
+            TileMenu.Items.Clear();
+            if (clicked.HasCustomCover)
+            {
+                TileMenu.Items.Add(Item("Library.Folder.UseAutomaticCover", null, () => _ = _vm.SetFolderCoverAsync(folderPath, null)));
+            }
+
+            TileMenu.Items.Add(Item("Library.Folder.EditLabels", "", () => _ = _vm.EditFolderLabelsByPathAsync(folderPath)));
+            TileMenu.Items.Add(Item("Library.Folder.OpenInExplorer", "", () => _vm.OpenFolderInExplorer(folderPath)));
+            return;
+        }
+
+        var selectedPictures = _vm.SelectedTiles.Where(t => !t.IsFolder).ToList();
+        if (selectedPictures.Count == 0)
         {
             e.Handled = true;
             return;
         }
 
         TileMenu.Items.Clear();
-        var current = CurrentTile();
-        if (current is not null)
+        var current = clicked is { IsFolder: false } ? clicked : selectedPictures[0];
+        TileMenu.Items.Add(Item("Library.Menu.Open", "", () => _ = _vm.OpenAsync(current), "Enter"));
+        TileMenu.Items.Add(Item("Library.Menu.ShowInExplorer", "", () => _vm.ShowInExplorerCommand.Execute(null)));
+
+        if (_vm.SupportsFolderView && selectedPictures.Count == 1 && !current.IsMissing)
         {
-            TileMenu.Items.Add(Item("Library.Menu.Open", "", () => _ = _vm.OpenAsync(current), "Enter"));
+            var targets = _vm.GetCoverTargetFolders(current.Item);
+            if (targets.Count > 0)
+            {
+                var setCover = Item("Library.Menu.SetFolderCover", "", null);
+                foreach (var (name, path, isCurrent) in targets)
+                {
+                    var targetPath = path;
+                    var entry = new MenuItem
+                    {
+                        Header = name,
+                        ToolTip = targetPath,
+                        IsCheckable = true,
+                        IsChecked = isCurrent,
+                    };
+                    entry.Click += (_, _) => _ = _vm.SetFolderCoverAsync(targetPath, current.Item.Path);
+                    setCover.Items.Add(entry);
+                }
+
+                TileMenu.Items.Add(setCover);
+            }
         }
 
-        TileMenu.Items.Add(Item("Library.Menu.ShowInExplorer", "", () => _vm.ShowInExplorerCommand.Execute(null)));
         TileMenu.Items.Add(new Separator());
 
         var allFavorite = _vm.SelectionIsAllFavorite;
@@ -424,7 +479,7 @@ internal sealed partial class BrowserView : UserControl
             {
                 Header = stars == 0 ? Loc.Get("Library.Rating.None") : new string('★', stars) + new string('☆', 5 - stars),
                 IsCheckable = true,
-                IsChecked = _vm.SelectedTiles.All(t => t.Item.Rating == value),
+                IsChecked = selectedPictures.All(t => t.Item.Rating == value),
             };
             entry.Click += (_, _) => _vm.SetRatingCommand.Execute(value);
             rating.Items.Add(entry);
@@ -441,7 +496,7 @@ internal sealed partial class BrowserView : UserControl
                 {
                     Header = Loc.Get($"Library.Status.{value}"),
                     IsCheckable = true,
-                    IsChecked = _vm.SelectedTiles.All(t => t.Item.Status == value),
+                    IsChecked = selectedPictures.All(t => t.Item.Status == value),
                 };
                 entry.Click += (_, _) => _vm.SetStatusCommand.Execute(value);
                 status.Items.Add(entry);
@@ -464,6 +519,19 @@ internal sealed partial class BrowserView : UserControl
 
         TileMenu.Items.Add(new Separator());
         TileMenu.Items.Add(Item("Library.Menu.Remove", "", () => _vm.RemoveSelectedCommand.Execute(null), "Del"));
+    }
+
+    private static TileViewModel? FindTileAtSource(DependencyObject? source)
+    {
+        var current = source;
+        while (current is not null and not ListBoxItem)
+        {
+            current = current is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(current)
+                : LogicalTreeHelper.GetParent(current);
+        }
+
+        return (current as ListBoxItem)?.DataContext as TileViewModel;
     }
 
     private MenuItem Item(string key, string? glyph, Action? click, string? gesture = null)

@@ -156,6 +156,13 @@
   "Library.Folder.ToolTipRating": "Rating: {0}",
   "Library.Folder.ToolTipTags": "Tags: {0}",
   "Library.Folder.TagSeparator": ", ",
+  "Library.Browser.FolderView": "Folder view",
+  "Library.Browser.UpFolder": "Up one folder (Alt+Up)",
+  "Library.FolderCard.CountWithFolders": "{0} folders · {1} pictures",
+  "Library.FolderCard.Count": "{0} pictures",
+  "Library.Menu.SetFolderCover": "Set as folder cover",
+  "Library.Folder.UseAutomaticCover": "Use automatic cover",
+  "Library.Folder.OpenInExplorer": "Open in File Explorer",
   "Library.Details.FolderRating": "Folder rating: {0}",
   "Library.Details.FolderTags": "From folders: {0}"
 }

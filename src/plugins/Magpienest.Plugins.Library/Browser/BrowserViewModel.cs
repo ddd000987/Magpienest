@@ -15,6 +15,13 @@ namespace Magpienest.Plugins.Library.Browser;
 /// <param name="PreserveScroll">Keep the scroll position (refresh after a change) instead of scrolling to the top (new query).</param>
 internal sealed record ItemsReplacedArgs(IReadOnlyList<TileViewModel> Items, IReadOnlyList<TileViewModel> Selected, bool PreserveScroll);
 
+/// <summary>One clickable segment in the folders-view breadcrumb bar.</summary>
+/// <param name="Node">Target folder tree node.</param>
+/// <param name="Name">Display name.</param>
+/// <param name="IsFirst">True for the "All" root segment (no leading chevron).</param>
+/// <param name="IsCurrent">True for the currently open folder (last segment).</param>
+internal sealed record BreadcrumbSegment(FolderNode Node, string Name, bool IsFirst, bool IsCurrent);
+
 /// <summary>A tag in the filter flyout.</summary>
 internal sealed partial class TagFilterItem(string name, int count, bool isChecked, Action<TagFilterItem> changed) : ObservableObject
 {
@@ -56,7 +63,9 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
     private readonly HashSet<string> _selectedTags = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<long, double> _thumbnailAspects = [];
     private Dictionary<long, TileViewModel> _tilesById = [];
+    private Dictionary<string, TileViewModel> _folderTilesByPath = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<long> _selectedIds = [];
+    private HashSet<string> _selectedFolderPaths = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<LibrarySource> _sources = [];
     private IReadOnlyList<string> _directories = [];
     private IReadOnlyList<string> _tagNames = [];
@@ -70,6 +79,8 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
     private bool _loaded;
     private bool _disposed;
     private bool _hideUnreachable;
+    private bool _isFolderView;
+    private bool _hasFolderCards;
 
     public BrowserViewModel(BrowserServices services, IPluginContext owner, BrowserOptions options)
     {
@@ -101,6 +112,7 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
         _restoring = false;
 
         _hideUnreachable = _services.Preferences.HideUnreachable;
+        _isFolderView = IsFolderView;
         _services.Preferences.Changed += OnPreferencesChanged;
         LocSource.Instance.PropertyChanged += OnLanguageChanged;
         Initialization = InitializeAsync();
@@ -189,9 +201,56 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
     public partial bool IsScanning { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Breadcrumb), nameof(CanGoUp))]
     public partial FolderNode? SelectedFolder { get; private set; }
 
     // ---- derived -------------------------------------------------------------------------------
+
+    public bool SupportsFolderView => Options.FolderView;
+
+    /// <summary>True when this browser is currently in the hierarchical folders view.</summary>
+    public bool IsFolderView
+    {
+        get => SupportsFolderView && _services.Preferences.IsFolderView(Kind);
+        set
+        {
+            if (SupportsFolderView)
+            {
+                _services.Preferences.SetFolderView(Kind, value);
+            }
+        }
+    }
+
+    public bool ShowBreadcrumb => IsFolderView;
+
+    public bool CanGoUp => IsFolderView && SelectedFolder?.Parent is not null;
+
+    /// <summary>Breadcrumb segments from "All" down to <see cref="SelectedFolder"/>.</summary>
+    public IReadOnlyList<BreadcrumbSegment> Breadcrumb
+    {
+        get
+        {
+            if (SelectedFolder is null)
+            {
+                return [];
+            }
+
+            var chain = new List<FolderNode>();
+            for (var node = SelectedFolder; node is not null; node = node.Parent)
+            {
+                chain.Add(node);
+            }
+
+            chain.Reverse();
+            var segments = new BreadcrumbSegment[chain.Count];
+            for (var i = 0; i < chain.Count; i++)
+            {
+                segments[i] = new BreadcrumbSegment(chain[i], chain[i].Name, i == 0, i == chain.Count - 1);
+            }
+
+            return segments;
+        }
+    }
 
     public string DirectionGlyph => Descending ? "" : "";
 
@@ -246,13 +305,15 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
     /// <summary>Container width in masonry mode: tile width plus frame chrome (10 px) so the picture fills <see cref="TileWidth"/>.</summary>
     public double MasonryColumnWidth => TileWidth + MasonryChromePadding;
 
+    private bool HasSubtitleLine => Options.Subtitle is not null || (IsFolderView && _hasFolderCards);
+
     /// <summary>Extra height reserved for title/subtitle rows in masonry mode (0 when titles are shown on hover).</summary>
-    public double MasonryTitleHeight => TitlesOnHover ? 0 : 24 + (Options.Subtitle is null ? 0 : 18);
+    public double MasonryTitleHeight => TitlesOnHover ? 0 : 24 + (HasSubtitleLine ? 18 : 0);
 
     /// <summary>Container height: padding, thumbnail, and (when titles are always shown) title and optional subtitle lines.</summary>
     public double CellHeight => TitlesOnHover
         ? 8 + ThumbnailHeight + 8
-        : 8 + ThumbnailHeight + 26 + (Options.Subtitle is null ? 0 : 18) + 8;
+        : 8 + ThumbnailHeight + 26 + (HasSubtitleLine ? 18 : 0) + 8;
 
     public System.Windows.Size CellSize => new(CellWidth, CellHeight);
 
@@ -319,9 +380,10 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
     public void SetSelection(IReadOnlyList<TileViewModel> selected)
     {
         SelectedTiles = selected;
-        _selectedIds = [.. selected.Select(t => t.Id)];
+        _selectedIds = [.. selected.Where(t => !t.IsFolder).Select(t => t.Id)];
+        _selectedFolderPaths = [.. selected.Where(t => t.IsFolder && t.FolderPath is not null).Select(t => t.FolderPath!)];
         OnPropertyChanged(nameof(StatusText));
-        Details.Show([.. selected.Select(t => t.Item)], _tagNames);
+        Details.Show([.. selected.Where(t => !t.IsFolder).Select(t => t.Item)], _tagNames);
     }
 
     /// <summary>Runs the query and replaces <see cref="Items"/> wholesale.</summary>
@@ -400,28 +462,88 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
         }
 
         var old = _tilesById;
-        var tiles = new List<TileViewModel>(items.Count);
-        var byId = new Dictionary<long, TileViewModel>(items.Count);
-        foreach (var item in items)
+        var oldFolders = _folderTilesByPath;
+        var tiles = new List<TileViewModel>();
+        var byId = new Dictionary<long, TileViewModel>();
+        var byFolderPath = new Dictionary<string, TileViewModel>(StringComparer.OrdinalIgnoreCase);
+        var hadFolderCards = _hasFolderCards;
+
+        if (IsFolderView)
         {
-            if (old.TryGetValue(item.Id, out var tile))
+            var labelsByPath = _folderLabels.ToDictionary(f => f.Path, StringComparer.OrdinalIgnoreCase);
+            var currentPath = SelectedFolder is { IsRoot: false } folder ? folder.Path : null;
+            var sourcePaths = _sources.Select(s => s.Path).ToList();
+            var grouped = FolderViewGrouper.Group(currentPath, sourcePaths, items, labelsByPath);
+
+            foreach (var card in grouped.Folders)
             {
-                tile.Update(item);
-            }
-            else
-            {
-                var cachedAspect = _thumbnailAspects.TryGetValue(item.Id, out var aspect) ? aspect : (double?)null;
-                tile = new TileViewModel(item, _services.Thumbnails, Options, cachedAspect, OnTileAspectChanged);
+                var cachedAspect = _thumbnailAspects.TryGetValue(card.CoverItem.Id, out var aspect) ? aspect : (double?)null;
+                if (oldFolders.TryGetValue(card.Path, out var tile))
+                {
+                    tile.UpdateFolder(card, cachedAspect);
+                }
+                else
+                {
+                    tile = new TileViewModel(card, _services.Thumbnails, Options, cachedAspect, OnTileAspectChanged);
+                }
+
+                tiles.Add(tile);
+                byFolderPath[card.Path] = tile;
             }
 
-            tiles.Add(tile);
-            byId[item.Id] = tile;
+            foreach (var item in grouped.DirectItems)
+            {
+                if (old.TryGetValue(item.Id, out var tile))
+                {
+                    tile.Update(item);
+                }
+                else
+                {
+                    var cachedAspect = _thumbnailAspects.TryGetValue(item.Id, out var aspect) ? aspect : (double?)null;
+                    tile = new TileViewModel(item, _services.Thumbnails, Options, cachedAspect, OnTileAspectChanged);
+                }
+
+                tiles.Add(tile);
+                byId[item.Id] = tile;
+            }
+
+            _hasFolderCards = grouped.Folders.Count > 0;
+        }
+        else
+        {
+            foreach (var item in items)
+            {
+                if (old.TryGetValue(item.Id, out var tile))
+                {
+                    tile.Update(item);
+                }
+                else
+                {
+                    var cachedAspect = _thumbnailAspects.TryGetValue(item.Id, out var aspect) ? aspect : (double?)null;
+                    tile = new TileViewModel(item, _services.Thumbnails, Options, cachedAspect, OnTileAspectChanged);
+                }
+
+                tiles.Add(tile);
+                byId[item.Id] = tile;
+            }
+
+            _hasFolderCards = false;
         }
 
-        var selected = tiles.Where(t => _selectedIds.Contains(t.Id)).ToList();
+        var selected = tiles.Where(t => t.IsFolder
+            ? t.FolderPath is not null && _selectedFolderPaths.Contains(t.FolderPath)
+            : _selectedIds.Contains(t.Id)).ToList();
         _tilesById = byId;
+        _folderTilesByPath = byFolderPath;
         Items = tiles;
         _loaded = true;
+        if (hadFolderCards != _hasFolderCards)
+        {
+            OnPropertyChanged(nameof(CellHeight));
+            OnPropertyChanged(nameof(CellSize));
+            OnPropertyChanged(nameof(MasonryTitleHeight));
+        }
+
         _layoutDebounce.Cancel();
         LayoutVersion++;
         OnPropertyChanged(nameof(Items));
@@ -697,13 +819,29 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(WheelScrollDelta));
 
         var hideUnreachable = _services.Preferences.HideUnreachable;
+        var needRefresh = false;
+        var preserveScroll = true;
         if (hideUnreachable != _hideUnreachable)
         {
             _hideUnreachable = hideUnreachable;
-            if (!_restoring)
-            {
-                _ = RefreshAsync(preserveScroll: true);
-            }
+            needRefresh = true;
+        }
+
+        var folderView = IsFolderView;
+        if (folderView != _isFolderView)
+        {
+            _isFolderView = folderView;
+            OnPropertyChanged(nameof(IsFolderView));
+            OnPropertyChanged(nameof(ShowBreadcrumb));
+            OnPropertyChanged(nameof(Breadcrumb));
+            OnPropertyChanged(nameof(CanGoUp));
+            needRefresh = true;
+            preserveScroll = false;
+        }
+
+        if (needRefresh && !_restoring)
+        {
+            _ = RefreshAsync(preserveScroll);
         }
     }
 
@@ -725,9 +863,15 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
         }
 
         Details.RefreshTexts();
+        foreach (var tile in Items)
+        {
+            tile.RefreshLocalizedText();
+        }
+
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(DirectionToolTip));
         RebuildTree();
+        OnPropertyChanged(nameof(Breadcrumb));
     }
 
     private T Config<T>(string name, T defaultValue)
@@ -751,6 +895,49 @@ internal sealed partial class BrowserViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void ToggleDescending() => Descending = !Descending;
+
+    /// <summary>Selects <paramref name="node"/> in the folder tree (expanding its parents) and switches the current folder to it.</summary>
+    [RelayCommand]
+    public void NavigateToFolder(FolderNode? node)
+    {
+        if (node is null || ReferenceEquals(node, SelectedFolder))
+        {
+            return;
+        }
+
+        for (var ancestor = node.Parent; ancestor is not null; ancestor = ancestor.Parent)
+        {
+            ancestor.IsExpanded = true;
+        }
+
+        if (SelectedFolder is { } previous)
+        {
+            previous.IsSelected = false;
+        }
+
+        node.IsSelected = true;
+    }
+
+    /// <summary>Moves to the parent of the current folder (no-op at "All").</summary>
+    [RelayCommand]
+    public void NavigateUp()
+    {
+        if (SelectedFolder?.Parent is { } parent)
+        {
+            NavigateToFolder(parent);
+        }
+    }
+
+    /// <summary>Enters a folder card by its path, keeping the folder tree in sync.</summary>
+    public void EnterFolder(string folderPath)
+    {
+        var node = FolderRoots.FirstOrDefault()?.SelfAndDescendants()
+            .FirstOrDefault(n => string.Equals(n.Path, folderPath, StringComparison.OrdinalIgnoreCase));
+        if (node is not null)
+        {
+            NavigateToFolder(node);
+        }
+    }
 
     [RelayCommand]
     private void ClearFilters()

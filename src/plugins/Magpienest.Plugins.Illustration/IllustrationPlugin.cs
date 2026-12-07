@@ -71,6 +71,7 @@ public sealed class IllustrationPlugin : Plugin
                 Commands = windows is null ? [] : [WindowCommand(windows, shell, ctx.Log)],
                 TileHovered = hover is null ? null : (tile, item) => Preview(hover, tile, item),
                 ItemAspectRatio = IllustrationExtra.AspectRatioOf,
+                FolderView = true,
             }),
         });
     }

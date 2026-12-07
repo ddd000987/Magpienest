@@ -13,6 +13,7 @@ internal sealed class LibraryDb : IDisposable
     [
         (1, SchemaV1),
         (2, SchemaV2),
+        (3, SchemaV3),
     ];
 
     private const string SchemaV1 = """
@@ -82,6 +83,11 @@ internal sealed class LibraryDb : IDisposable
           PRIMARY KEY (folder_id, tag_id)
         ) WITHOUT ROWID;
         CREATE INDEX ix_folder_tag_tag ON folder_tag (tag_id);
+        """;
+
+    /// <summary>Custom cover picture path on folders.</summary>
+    private const string SchemaV3 = """
+        ALTER TABLE folder ADD COLUMN cover_path TEXT NULL;
         """;
 
     private const string ConnectionPragmas =

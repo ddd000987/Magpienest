@@ -33,8 +33,16 @@ internal sealed partial class LibraryService
             using var transaction = connection.BeginTransaction();
             if (rating == 0 && normalized.Count == 0)
             {
-                connection.Command("DELETE FROM folder WHERE kind = $kind AND path = $path", transaction)
-                    .With("$kind", kind).With("$path", folder).Execute();
+                var existingId = connection.Command("SELECT id FROM folder WHERE kind = $kind AND path = $path", transaction)
+                    .With("$kind", kind).With("$path", folder).Scalar();
+                if (existingId is not null)
+                {
+                    var id = Convert.ToInt64(existingId);
+                    connection.Command("DELETE FROM folder_tag WHERE folder_id = $id", transaction).With("$id", id).Execute();
+                    connection.Command("UPDATE folder SET rating = 0 WHERE id = $id", transaction).With("$id", id).Execute();
+                    connection.Command("DELETE FROM folder WHERE id = $id AND rating = 0 AND cover_path IS NULL", transaction)
+                        .With("$id", id).Execute();
+                }
             }
             else
             {
@@ -62,16 +70,56 @@ internal sealed partial class LibraryService
         _emit(new LibraryChanged(kind, LibraryChangeType.Reset, []));
     }
 
-    /// <summary>The labelled folders of a kind, tags in name order.</summary>
+    /// <inheritdoc />
+    public async Task SetFolderCoverAsync(string kind, string folderPath, string? coverPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(kind);
+        ArgumentException.ThrowIfNullOrWhiteSpace(folderPath);
+
+        var folder = LibraryRules.NormalizePath(folderPath);
+        var cover = string.IsNullOrWhiteSpace(coverPath) ? null : LibraryRules.NormalizePath(coverPath);
+        await _ready.ConfigureAwait(false);
+        await _db.WriteAsync(connection =>
+        {
+            using var transaction = connection.BeginTransaction();
+            if (cover is null)
+            {
+                connection.Command("UPDATE folder SET cover_path = NULL WHERE kind = $kind AND path = $path", transaction)
+                    .With("$kind", kind).With("$path", folder).Execute();
+                connection.Command(
+                        "DELETE FROM folder WHERE kind = $kind AND path = $path AND rating = 0 AND cover_path IS NULL " +
+                        "AND NOT EXISTS (SELECT 1 FROM folder_tag WHERE folder_id = folder.id)", transaction)
+                    .With("$kind", kind).With("$path", folder).Execute();
+            }
+            else
+            {
+                connection.Command(
+                        "INSERT INTO folder (kind, path, rating, cover_path) VALUES ($kind, $path, 0, $cover) " +
+                        "ON CONFLICT (kind, path) DO UPDATE SET cover_path = excluded.cover_path", transaction)
+                    .With("$kind", kind).With("$path", folder).With("$cover", cover).Execute();
+            }
+
+            transaction.Commit();
+            return true;
+        }).ConfigureAwait(false);
+
+        _emit(new LibraryChanged(kind, LibraryChangeType.Reset, []));
+    }
+
+    /// <summary>The labelled or custom-covered folders of a kind, tags in name order.</summary>
     private static List<FolderLabels> LoadFolderLabels(SqliteConnection connection, string kind)
     {
-        var folders = new List<(long Id, string Path, int Rating)>();
-        using (var command = connection.Command("SELECT id, path, rating FROM folder WHERE kind = $kind").With("$kind", kind))
+        var folders = new List<(long Id, string Path, int Rating, string? CoverPath)>();
+        using (var command = connection.Command("SELECT id, path, rating, cover_path FROM folder WHERE kind = $kind").With("$kind", kind))
         using (var reader = command.ExecuteReader())
         {
             while (reader.Read())
             {
-                folders.Add((reader.GetInt64(0), reader.GetString(1), reader.GetInt32(2)));
+                folders.Add((
+                    reader.GetInt64(0),
+                    reader.GetString(1),
+                    reader.GetInt32(2),
+                    reader.IsDBNull(3) ? null : reader.GetString(3)));
             }
         }
 
@@ -99,7 +147,7 @@ internal sealed partial class LibraryService
         }
 
         return [.. folders
-            .Select(f => new FolderLabels(f.Path, f.Rating, tags.TryGetValue(f.Id, out var list) ? list : []))
+            .Select(f => new FolderLabels(f.Path, f.Rating, tags.TryGetValue(f.Id, out var list) ? list : [], f.CoverPath))
             .OrderBy(f => f.Path, LibraryRules.Natural)];
     }
 

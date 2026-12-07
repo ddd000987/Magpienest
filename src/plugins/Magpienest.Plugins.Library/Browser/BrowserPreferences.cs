@@ -18,6 +18,8 @@ internal sealed class BrowserPreferences
     public const string TitlesHover = "hover";
     public const string LayoutGrid = "grid";
     public const string LayoutMasonry = "masonry";
+    public const string ViewItems = "items";
+    public const string ViewFolders = "folders";
 
     /// <summary>Default kind known to provide <see cref="Sdk.Library.BrowserOptions.ItemAspectRatio"/> before its browser is opened.</summary>
     private const string DefaultMasonryKind = "illustration";
@@ -25,6 +27,7 @@ internal sealed class BrowserPreferences
     private readonly IPluginConfig _config;
     private readonly Dictionary<string, bool> _masonryByKind = new(StringComparer.Ordinal);
     private readonly HashSet<string> _masonryKinds = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, bool> _folderViewByKind = new(StringComparer.Ordinal);
     private bool _titlesOnHover;
     private bool _hideUnreachable;
     private int _wheelScrollPercent;
@@ -42,6 +45,9 @@ internal sealed class BrowserPreferences
 
     /// <summary>Config key storing the gallery layout for a kind.</summary>
     public static string LayoutKey(string kind) => $"browser.{kind}.layout";
+
+    /// <summary>Config key storing the view mode ("items" or "folders") for a kind.</summary>
+    public static string ViewKey(string kind) => $"browser.{kind}.view";
 
     /// <summary>True when tile names are omitted below the thumbnail and shown only on hover.</summary>
     public bool TitlesOnHover
@@ -133,6 +139,31 @@ internal sealed class BrowserPreferences
         Changed?.Invoke();
     }
 
+    /// <summary>True when <paramref name="kind"/> is configured to use the hierarchical folders view.</summary>
+    public bool IsFolderView(string kind)
+    {
+        if (!_folderViewByKind.TryGetValue(kind, out var folderView))
+        {
+            folderView = ReadFolderView(_config, kind);
+            _folderViewByKind[kind] = folderView;
+        }
+
+        return folderView;
+    }
+
+    /// <summary>Sets the view mode for <paramref name="kind"/> and notifies open browsers.</summary>
+    public void SetFolderView(string kind, bool folderView)
+    {
+        if (IsFolderView(kind) == folderView)
+        {
+            return;
+        }
+
+        _folderViewByKind[kind] = folderView;
+        _config.Set(ViewKey(kind), folderView ? ViewFolders : ViewItems);
+        Changed?.Invoke();
+    }
+
     private static bool ReadTitlesOnHover(IPluginConfig config)
     {
         try
@@ -177,6 +208,18 @@ internal sealed class BrowserPreferences
         try
         {
             return string.Equals(config.Get(LayoutKey(kind), LayoutGrid), LayoutMasonry, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static bool ReadFolderView(IPluginConfig config, string kind)
+    {
+        try
+        {
+            return string.Equals(config.Get(ViewKey(kind), ViewItems), ViewFolders, StringComparison.OrdinalIgnoreCase);
         }
         catch (Exception)
         {

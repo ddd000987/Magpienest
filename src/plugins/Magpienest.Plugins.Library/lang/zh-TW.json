@@ -156,6 +156,13 @@
   "Library.Folder.ToolTipRating": "評分：{0}",
   "Library.Folder.ToolTipTags": "標籤：{0}",
   "Library.Folder.TagSeparator": "、",
+  "Library.Browser.FolderView": "資料夾檢視",
+  "Library.Browser.UpFolder": "上一層資料夾（Alt+↑）",
+  "Library.FolderCard.CountWithFolders": "{0} 個資料夾・{1} 張",
+  "Library.FolderCard.Count": "{0} 張",
+  "Library.Menu.SetFolderCover": "設為資料夾封面",
+  "Library.Folder.UseAutomaticCover": "使用自動封面",
+  "Library.Folder.OpenInExplorer": "在檔案總管中開啟",
   "Library.Details.FolderRating": "資料夾評分：{0}",
   "Library.Details.FolderTags": "來自資料夾：{0}"
 }

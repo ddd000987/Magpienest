@@ -220,7 +220,7 @@ internal sealed class MasonryPanel : VirtualizingPanel, IScrollInfo
         _layout.Navigate(currentIndex, direction, _viewport.Height > 0 ? _viewport.Height : 400);
 
     /// <summary>Captures the topmost visible item and its offset from the viewport top for scroll preservation.</summary>
-    public (long Id, double Delta)? GetScrollAnchor(IReadOnlyList<TileViewModel> items)
+    public (string Key, double Delta)? GetScrollAnchor(IReadOnlyList<TileViewModel> items)
     {
         if (_layout.Count == 0 || items.Count == 0)
         {
@@ -233,7 +233,7 @@ internal sealed class MasonryPanel : VirtualizingPanel, IScrollInfo
             return null;
         }
 
-        return (items[idx].Id, _offset.Y - _layout.Rects[idx].Top);
+        return (items[idx].ScrollKey, _offset.Y - _layout.Rects[idx].Top);
     }
 
     /// <summary>Returns the layout Y coordinate of <paramref name="index"/>, or null if out of range.</summary>

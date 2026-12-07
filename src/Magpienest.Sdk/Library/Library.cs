@@ -236,13 +236,15 @@ public sealed record ScanProgress(int Found, string? CurrentDirectory);
 public sealed record ScanResult(int Added, int Updated, int MarkedMissing, int Relinked, int Total);
 
 /// <summary>
-/// Tags and a rating given to a folder. They apply to every item in the folder and in its subfolders: tags add up
-/// down the tree, and the nearest rated folder gives the rating of an item that has none of its own.
+/// Tags, a rating, and an optional custom cover given to a folder. Tags and rating apply to every item in the folder
+/// and in its subfolders: tags add up down the tree, and the nearest rated folder gives the rating of an item that
+/// has none of its own.
 /// </summary>
 /// <param name="Path">Absolute folder path.</param>
 /// <param name="Rating">0 = unrated, 1..5.</param>
 /// <param name="Tags">Tag names.</param>
-public sealed record FolderLabels(string Path, int Rating, IReadOnlyList<string> Tags);
+/// <param name="CoverPath">Absolute path of a user-chosen cover picture, or null for automatic.</param>
+public sealed record FolderLabels(string Path, int Rating, IReadOnlyList<string> Tags, string? CoverPath = null);
 
 /// <summary>A tag and the number of items carrying it.</summary>
 /// <param name="Name">Tag name.</param>
@@ -349,16 +351,22 @@ public interface ILibraryService
     /// <param name="kind">Kind id.</param>
     Task<IReadOnlyList<string>> GetDirectoriesAsync(string kind);
 
-    /// <summary>Every folder of a kind that has tags or a rating.</summary>
+    /// <summary>Every folder of a kind that has tags, a rating, or a custom cover.</summary>
     /// <param name="kind">Kind id.</param>
     Task<IReadOnlyList<FolderLabels>> GetFolderLabelsAsync(string kind);
 
-    /// <summary>Replaces a folder's tags and rating; no tags and rating 0 removes its labels. Never touches files.</summary>
+    /// <summary>Replaces a folder's tags and rating; keeps any custom cover. Removes the folder row when no tags, rating 0 and no cover remain. Never touches files.</summary>
     /// <param name="kind">Kind id.</param>
     /// <param name="path">Folder path.</param>
     /// <param name="rating">0 = unrated, 1..5.</param>
     /// <param name="tags">New tags.</param>
     Task SetFolderLabelsAsync(string kind, string path, int rating, IReadOnlyCollection<string> tags);
+
+    /// <summary>Sets or clears a folder's custom cover picture (null = automatic). Never touches files.</summary>
+    /// <param name="kind">Kind id.</param>
+    /// <param name="folderPath">Folder path.</param>
+    /// <param name="coverPath">Absolute path of the cover picture, or null for automatic.</param>
+    Task SetFolderCoverAsync(string kind, string folderPath, string? coverPath);
 }
 
 /// <summary>Kind of library change.</summary>
@@ -428,6 +436,8 @@ public sealed record BrowserOptions
     public Action<FrameworkElement, LibraryItem>? TileHovered { get; init; }
     /// <summary>Width / height of an item's picture when known (null = unknown). Non-null → the browser offers the masonry layout for this kind; unknown items are laid out as squares until their size is known.</summary>
     public Func<LibraryItem, double?>? ItemAspectRatio { get; init; }
+    /// <summary>When true, the toolbar offers a toggle between the flat items view and the hierarchical folders view.</summary>
+    public bool FolderView { get; init; }
 }
 
 /// <summary>An open request from the browser.</summary>

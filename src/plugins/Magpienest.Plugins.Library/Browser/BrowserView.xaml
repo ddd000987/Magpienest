@@ -146,6 +146,24 @@
               <TextBlock Text="&#xE7BA;" Style="{StaticResource Glyph}" FontSize="12"
                          Foreground="{DynamicResource SystemFillColorCautionBrush}" />
             </Border>
+            <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4" Padding="5,3" CornerRadius="4"
+                    Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" Opacity="0.9"
+                    Visibility="{Binding IsFolder, Converter={StaticResource BoolToVisibility}}">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE8B7;" Style="{StaticResource Glyph}" FontSize="12"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                <StackPanel Orientation="Horizontal" Margin="5,0,0,0" VerticalAlignment="Center"
+                            Visibility="{Binding HasFolderRating, Converter={StaticResource BoolToVisibility}}">
+                  <TextBlock Text="&#xE735;" Style="{StaticResource Glyph}" FontSize="10" Margin="0,0,2,0"
+                             Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                  <TextBlock Text="{Binding FolderRating}" FontSize="11" VerticalAlignment="Center"
+                             Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+                <TextBlock Text="&#xE8EC;" Style="{StaticResource Glyph}" FontSize="11" Margin="5,0,0,0"
+                           VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Visibility="{Binding HasFolderTags, Converter={StaticResource BoolToVisibility}}" />
+              </StackPanel>
+            </Border>
             <Grid x:Name="HoverTitleStrip" VerticalAlignment="Bottom" IsHitTestVisible="False">
               <Grid.Style>
                 <Style TargetType="Grid">
@@ -155,6 +173,13 @@
                       <MultiDataTrigger.Conditions>
                         <Condition Binding="{Binding DataContext.TitlesOnHover, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True" />
                         <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                      </MultiDataTrigger.Conditions>
+                      <Setter Property="Visibility" Value="Visible" />
+                    </MultiDataTrigger>
+                    <MultiDataTrigger>
+                      <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding DataContext.TitlesOnHover, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True" />
+                        <Condition Binding="{Binding IsFolder}" Value="True" />
                       </MultiDataTrigger.Conditions>
                       <Setter Property="Visibility" Value="Visible" />
                     </MultiDataTrigger>
@@ -240,6 +265,13 @@
             </ContextMenu>
           </Button.ContextMenu>
         </Button>
+
+        <ToggleButton DockPanel.Dock="Left" Style="{StaticResource ToolToggle}"
+                      IsChecked="{Binding IsFolderView, Mode=TwoWay}"
+                      ToolTip="{sdk:Loc Library.Browser.FolderView}"
+                      Visibility="{Binding SupportsFolderView, Converter={StaticResource BoolToVisibility}}">
+          <TextBlock Text="&#xE838;" Style="{StaticResource Glyph}" />
+        </ToggleButton>
 
         <Grid DockPanel.Dock="Left" Width="280" Margin="6,0" VerticalAlignment="Center">
           <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
@@ -435,7 +467,73 @@
 
       <!-- Grid -->
       <Grid Grid.Column="1">
-        <local:TileListBox x:Name="Tiles" SelectionMode="Extended" Background="Transparent" BorderThickness="0"
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Breadcrumb bar (folders view only) -->
+        <Border Grid.Row="0" Padding="8,4" BorderThickness="0,0,0,1"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                Visibility="{Binding ShowBreadcrumb, Converter={StaticResource BoolToVisibility}}">
+          <DockPanel>
+            <Button DockPanel.Dock="Left" Style="{StaticResource ToolButton}" Padding="6,4" MinHeight="26"
+                    Command="{Binding NavigateUpCommand}" IsEnabled="{Binding CanGoUp}"
+                    ToolTip="{sdk:Loc Library.Browser.UpFolder}">
+              <TextBlock Text="&#xE74A;" Style="{StaticResource Glyph}" FontSize="12" />
+            </Button>
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                          VerticalAlignment="Center" Margin="4,0,0,0">
+              <ItemsControl ItemsSource="{Binding Breadcrumb}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type local:BreadcrumbSegment}">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                      <TextBlock Text="&#xE76C;" FontSize="10" Margin="2,0"
+                                 FontFamily="{DynamicResource SymbolThemeFontFamily}"
+                                 VerticalAlignment="Center" HorizontalAlignment="Center"
+                                 Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                        <TextBlock.Style>
+                          <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding IsFirst}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </TextBlock.Style>
+                      </TextBlock>
+                      <Button Style="{StaticResource ToolButton}" Padding="6,2" MinHeight="26" Margin="0"
+                              Command="{Binding DataContext.NavigateToFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                              CommandParameter="{Binding Node}">
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center">
+                          <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                              <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                  <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                  <Setter Property="FontWeight" Value="SemiBold" />
+                                </DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </TextBlock.Style>
+                        </TextBlock>
+                      </Button>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+
+        <local:TileListBox x:Name="Tiles" Grid.Row="1" SelectionMode="Extended" Background="Transparent" BorderThickness="0"
                            Padding="8" ItemTemplate="{StaticResource TileTemplate}"
                            ItemContainerStyle="{StaticResource TileContainer}"
                            VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
@@ -460,7 +558,7 @@
         </local:TileListBox>
 
         <!-- Empty states -->
-        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420"
+        <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420"
                     Visibility="{Binding ShowEmptyNoSources, Converter={StaticResource BoolToVisibility}}">
           <TextBlock Text="&#xE8B7;" Style="{StaticResource Glyph}" FontSize="40" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
           <TextBlock Text="{sdk:Loc Library.Empty.NoSources}" Style="{DynamicResource SubtitleTextBlockStyle}"
@@ -470,7 +568,7 @@
           <Button Content="{sdk:Loc Library.Browser.AddFolder}" Command="{Binding AddFolderCommand}"
                   Style="{DynamicResource AccentButtonStyle}" HorizontalAlignment="Center" Margin="0,16,0,0" />
         </StackPanel>
-        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420"
+        <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420"
                     Visibility="{Binding ShowEmptyManual, Converter={StaticResource BoolToVisibility}}">
           <TextBlock Text="&#xE8F1;" Style="{StaticResource Glyph}" FontSize="40" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
           <TextBlock Text="{sdk:Loc Library.Empty.NoItems}" Style="{DynamicResource SubtitleTextBlockStyle}"
@@ -484,7 +582,7 @@
             </StackPanel>
           </Button>
         </StackPanel>
-        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420"
+        <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420"
                     Visibility="{Binding ShowEmptyNoMatch, Converter={StaticResource BoolToVisibility}}">
           <TextBlock Text="&#xE721;" Style="{StaticResource Glyph}" FontSize="40" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
           <TextBlock Text="{sdk:Loc Library.Empty.NoMatch}" Style="{DynamicResource SubtitleTextBlockStyle}"

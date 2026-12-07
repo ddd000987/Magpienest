@@ -158,6 +158,89 @@ public sealed class LibraryFolderLabelTests : IDisposable
     }
 
     [Fact]
+    public void AVersionTwoDatabaseIsUpgradedWithItsFolderRows()
+    {
+        var path = Path.Combine(_lib.Root, "upgrade-v2", "library.db");
+        using (var old = new LibraryDb(path))
+        {
+            old.Write(connection =>
+            {
+                using var transaction = connection.BeginTransaction();
+                foreach (var migration in LibraryDb.Migrations.Where(m => m.Version <= 2).OrderBy(m => m.Version))
+                {
+                    foreach (var statement in migration.Sql.Split(';', StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        if (!string.IsNullOrWhiteSpace(statement))
+                        {
+                            connection.Command(statement, transaction).Execute();
+                        }
+                    }
+                }
+
+                connection.Command("INSERT INTO folder (kind, path, rating) VALUES ('illustration', 'C:\\lib\\artist', 5)", transaction).Execute();
+                connection.Command("INSERT INTO tag (name) VALUES ('fav')", transaction).Execute();
+                connection.Command("INSERT INTO folder_tag (folder_id, tag_id) VALUES (1, 1)", transaction).Execute();
+                connection.Command("PRAGMA user_version = 2", transaction).Execute();
+                transaction.Commit();
+                return 0;
+            });
+        }
+
+        using var db = new LibraryDb(path);
+        Assert.Equal(LibraryDb.Migrations.Count(m => m.Version > 2), db.Migrate());
+        Assert.Equal(3, db.GetVersion());
+        Assert.Equal(1, db.Read(connection => Convert.ToInt32(connection.Command("SELECT COUNT(*) FROM folder").Scalar())));
+        var rating = db.Read(connection => Convert.ToInt32(connection.Command("SELECT rating FROM folder WHERE path = 'C:\\lib\\artist'").Scalar()));
+        var cover = db.Read(connection => connection.Command("SELECT cover_path FROM folder WHERE path = 'C:\\lib\\artist'").Scalar());
+        Assert.Equal(5, rating);
+        Assert.Null(cover);
+    }
+
+    [Fact]
+    public async Task FolderCoverIsStoredClearedAndFollowsRowDeletionRuleWithLabels()
+    {
+        var folder = @"C:\lib\artist";
+        var cover = @"C:\lib\artist\work1\cover.png";
+
+        // Set cover on a folder with no labels: row created and returned by GetFolderLabelsAsync
+        await Service.SetFolderCoverAsync(Kind, folder + @"\", cover);
+        var entry = Assert.Single(await Service.GetFolderLabelsAsync(Kind));
+        Assert.Equal(folder, entry.Path);
+        Assert.Equal(0, entry.Rating);
+        Assert.Empty(entry.Tags);
+        Assert.Equal(cover, entry.CoverPath);
+        Assert.Contains(_lib.Events, e => e is { Kind: Kind, Type: LibraryChangeType.Reset });
+
+        // Setting labels keeps the custom cover
+        await Service.SetFolderLabelsAsync(Kind, folder, 4, ["sketch"]);
+        entry = Assert.Single(await Service.GetFolderLabelsAsync(Kind));
+        Assert.Equal(4, entry.Rating);
+        Assert.Equal(["sketch"], entry.Tags);
+        Assert.Equal(cover, entry.CoverPath);
+
+        // Clearing labels keeps the folder row because a custom cover is still set
+        await Service.SetFolderLabelsAsync(Kind, folder, 0, []);
+        entry = Assert.Single(await Service.GetFolderLabelsAsync(Kind));
+        Assert.Equal(0, entry.Rating);
+        Assert.Empty(entry.Tags);
+        Assert.Equal(cover, entry.CoverPath);
+
+        // Clearing the cover now deletes the row (rating = 0, no tags, no cover)
+        await Service.SetFolderCoverAsync(Kind, folder, null);
+        Assert.Empty(await Service.GetFolderLabelsAsync(Kind));
+        Assert.Equal(0, await _lib.ScalarAsync<int>("SELECT COUNT(*) FROM folder"));
+
+        // Setting labels + cover, then clearing cover keeps the row because labels remain
+        await Service.SetFolderLabelsAsync(Kind, folder, 3, ["portrait"]);
+        await Service.SetFolderCoverAsync(Kind, folder, cover);
+        await Service.SetFolderCoverAsync(Kind, folder, null);
+        entry = Assert.Single(await Service.GetFolderLabelsAsync(Kind));
+        Assert.Equal(3, entry.Rating);
+        Assert.Equal(["portrait"], entry.Tags);
+        Assert.Null(entry.CoverPath);
+    }
+
+    [Fact]
     [Trait("Category", "Perf")]
     public async Task FiltersOver100000RowsWithLabelledFoldersTakeUnderOneSecond()
     {
