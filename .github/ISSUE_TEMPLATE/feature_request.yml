@@ -1,12 +1,16 @@
-name: 建議新功能
-description: 有想要的功能或改進，直接說就好
-title: "[建議] "
+name: Feature request / 建議新功能
+description: |-
+  Have an idea for a feature or improvement? Just say it.
+  有想要的功能或改進，直接說就好。
+title: "[Suggestion / 建議] "
 labels: ["enhancement"]
 body:
   - type: textarea
     id: idea
     attributes:
-      label: 你的建議
-      description: 想到什麼直接寫，沒有格式要求。
+      label: Your suggestion / 你的建議
+      description: |-
+        Write whatever comes to mind. No format required.
+        想到什麼直接寫，沒有格式要求。
     validations:
       required: false

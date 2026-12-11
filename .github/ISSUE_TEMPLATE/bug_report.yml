@@ -1,41 +1,52 @@
-name: 回報錯誤
-description: 程式出錯或不照預期運作時用這個
+name: Bug report / 回報錯誤
+description: |-
+  Something is broken or doesn't work as expected.
+  程式出錯或不照預期運作時用這個。
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
+        Thanks for reporting! Please fill in at least "Version" and "Steps to reproduce" so the problem can be found.
         感謝回報！請至少填好「版本」和「重現步驟」，這樣我才能找到問題。
   - type: input
     id: version
     attributes:
-      label: 版本
-      description: 你用的是哪個版本？
-      placeholder: 例如 1.2.0
+      label: Version / 版本
+      description: |-
+        Which version are you using?
+        你用的是哪個版本？
+      placeholder: e.g. 1.2.0 / 例如 1.2.0
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: 重現步驟
-      description: 一步一步寫下怎麼做會出現這個問題。
+      label: Steps to reproduce / 重現步驟
+      description: |-
+        Write down step by step what you did to make the problem happen.
+        一步一步寫下怎麼做會出現這個問題。
       placeholder: |
-        1. 打開……
-        2. 按下……
-        3. 出現錯誤
+        1. Open... / 打開……
+        2. Click... / 按下……
+        3. The error appears / 出現錯誤
     validations:
       required: true
   - type: textarea
     id: expected-actual
     attributes:
-      label: 預期結果／實際結果
-      description: 你原本預期會怎樣？實際上發生了什麼？（選填）
+      label: Expected / actual result / 預期結果／實際結果
+      description: |-
+        What did you expect to happen, and what actually happened? (optional)
+        你原本預期會怎樣？實際上發生了什麼？（選填）
     validations:
       required: false
   - type: textarea
     id: logs
     attributes:
-      label: 截圖或記錄檔
-      description: 有的話可以直接把圖片或檔案拖進來。（選填）
+      label: Screenshots or logs / 截圖或記錄檔
+      description: |-
+        If you have any, drag images or files in here. (optional)
+        有的話可以直接把圖片或檔案拖進來。（選填）
     validations:
       required: false
